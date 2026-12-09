@@ -7,4 +7,19 @@ benchmark:
 
 class:
   map:
-    default: ['A']
+    default:
+      per_cluster:
+        default:          ['A']
+        mc-SG2042:        ['C']
+        mc-SG2044:        ['C']
+        MN5-GPP:          ['C']
+        MN5-GRACE:        ['C']
+        isarco-epyc9135:  ['C']
+        bsc-hca-pioneer:  ['C']
+
+compiler_extra_flags_name:
+  map:
+    gcc:                ['autovec_gcc', 'novec_gcc']
+    clang:              ['autovec_clang', 'novec_clang']
+    clang_epi_rvv1:     ['autovec_clang_epi_rvv1', 'novec_clang_epi_rvv1']
+    clang_epi_rvv071:   ['autovec_clang_epi_rvv071', 'novec_clang_epi_rvv071']
