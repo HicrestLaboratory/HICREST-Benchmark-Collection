@@ -23,7 +23,7 @@ jobs:
 
       - tag: "inference-prefill_{compiler}_{isa}_{compiler_opt[compiler]}_{compiler_extra_flags_name[compiler]}_p{prompt_length}_n{n_tokens}_r{repetitions}_m{model_filename}"
         variables:
-          prompt_length: [512]
+          prompt_length: [128, 2048]
           n_tokens: [0]
         category: "inference-prefill"
         command: "{energy_measure_before_exec}./${BUILD_DIR}/bin/llama-bench -p {prompt_length} -n {n_tokens} -t {ncpus} -r {repetitions} -m {model}"
@@ -31,7 +31,7 @@ jobs:
       - tag: "inference-decode_{compiler}_{isa}_{compiler_opt[compiler]}_{compiler_extra_flags_name[compiler]}_p{prompt_length}_n{n_tokens}_r{repetitions}_m{model_filename}"
         variables:
           prompt_length: [0]
-          n_tokens: [128]
+          n_tokens: [128, 512]
         category: "inference-decode"
         command: "{energy_measure_before_exec}./${BUILD_DIR}/bin/llama-bench -p {prompt_length} -n {n_tokens} -t {ncpus} -r {repetitions} -m {model}"
 
@@ -39,6 +39,6 @@ jobs:
         variables:
           prompt_length: [0]
           n_tokens: [0]
-          prompt_and_generation: ["512,128"]
+          prompt_and_generation: ["1024,128", "128,1024"]
         category: "inference-full"
         command: "{energy_measure_before_exec}./${BUILD_DIR}/bin/llama-bench -p {prompt_length} -pg {prompt_and_generation} -n {n_tokens} -t {ncpus} -r {repetitions} -m {model}"
