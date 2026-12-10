@@ -199,7 +199,7 @@ compiler_system_lib:
     dalek-minix:          ['/usr/lib/x86_64-linux-gnu']
 
     # # MonteCimone
-    mc-SG2042:            ['/usr/lib64']
+    mc-SG2042:            ['/workspace/glibc-2.38/lib']
     mc-SG2044:            ['/usr/lib64']
 
     # # Mare5
@@ -209,6 +209,11 @@ compiler_system_lib:
     # Isarco
     isarco-epyc9135:      ['/usr/lib64'] # '/usr/lib/gcc/x86_64-redhat-linux/11/'
 
+# IMPORTANT: Prepend all paths with ":"
+custom_compiler_system_lib:
+  per_cluster:
+    default:      ['']
+    # mc-SG2042:    [':/workspace/glibc-2.38/lib']
 
 compiler_system_include:
   per_cluster:
