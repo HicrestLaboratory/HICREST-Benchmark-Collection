@@ -77,6 +77,29 @@ cmake_args=(
     -DBACKEND="$backend"
 )
 
+# CMake does not consistently use C_INCLUDE_PATH/CPLUS_INCLUDE_PATH during
+# compiler checks and dependency discovery. Convert their colon-separated
+# entries to explicit compiler include flags.
+include_flags_from_path() {
+    local path_list="$1"
+    local include_flags=""
+    local include_dir
+
+    IFS=: read -r -a include_dirs <<< "$path_list"
+    for include_dir in "${include_dirs[@]}"; do
+        [[ -n "$include_dir" ]] && include_flags+=" -I${include_dir}"
+    done
+    printf '%s' "$include_flags"
+}
+
+c_include_flags="$(include_flags_from_path "${C_INCLUDE_PATH:-}")"
+cxx_include_flags="$(include_flags_from_path "${CPLUS_INCLUDE_PATH:-}")"
+[[ -n "$c_include_flags" ]] && cmake_args+=("-DCMAKE_C_FLAGS=${c_include_flags# }")
+all_cxx_include_flags="${c_include_flags}${cxx_include_flags}"
+[[ -n "$all_cxx_include_flags" ]] && cmake_args+=("-DCMAKE_CXX_FLAGS=${all_cxx_include_flags# }")
+echo $c_include_flags
+echo $cxx_include_flags
+
 # 3. Append explicit search paths to CMake linker flags
 if [[ -n "$linker_flags" ]]; then
     cmake_args+=(
