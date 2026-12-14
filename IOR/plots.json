@@ -1,0 +1,488 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "Write bandwidth: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling' AND operation = 'write'",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "transfer_mib",
+          "access",
+          "library",
+          "campaign",
+          "nodes",
+          "gib_s",
+          "n_jobs",
+          "gib_s_err_low",
+          "gib_s_err_high",
+          "transfer"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "gib_s"
+        ],
+        "group": [
+          "library",
+          "campaign"
+        ],
+        "xLabel": "Nodes",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"transfer_mib\", \"access\", \"library\", \"campaign\", \"nodes\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "gib_s_err_low",
+        "errorYHigh": "gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling' AND operation = 'write'",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "transfer_mib",
+              "access",
+              "library",
+              "campaign",
+              "nodes",
+              "gib_s",
+              "n_jobs",
+              "gib_s_err_low",
+              "gib_s_err_high",
+              "transfer"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "gib_s"
+            ],
+            "group": [
+              "library",
+              "campaign"
+            ],
+            "xLabel": "Nodes",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "library | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"transfer_mib\", \"access\", \"library\", \"campaign\", \"nodes\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "gib_s_err_low",
+            "errorYHigh": "gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "transfer",
+          "access"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "transfer",
+          "access"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Read bandwidth: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling' AND operation = 'read'",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "transfer_mib",
+          "access",
+          "library",
+          "campaign",
+          "nodes",
+          "gib_s",
+          "n_jobs",
+          "gib_s_err_low",
+          "gib_s_err_high",
+          "transfer"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "gib_s"
+        ],
+        "group": [
+          "library",
+          "campaign"
+        ],
+        "xLabel": "Nodes",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"transfer_mib\", \"access\", \"library\", \"campaign\", \"nodes\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "gib_s_err_low",
+        "errorYHigh": "gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling' AND operation = 'read'",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "transfer_mib",
+              "access",
+              "library",
+              "campaign",
+              "nodes",
+              "gib_s",
+              "n_jobs",
+              "gib_s_err_low",
+              "gib_s_err_high",
+              "transfer"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "gib_s"
+            ],
+            "group": [
+              "library",
+              "campaign"
+            ],
+            "xLabel": "Nodes",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "library | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"transfer_mib\", \"access\", \"library\", \"campaign\", \"nodes\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "gib_s_err_low",
+            "errorYHigh": "gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "transfer",
+          "access"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "transfer",
+          "access"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Transfer size, largest node count",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling'\n  AND nodes = (SELECT MAX(nodes) FROM ior AS largest\n               WHERE largest.system = ior.system AND largest.valid = 1\n                 AND largest.experiment = 'node_scaling')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "operation",
+          "access",
+          "library",
+          "campaign",
+          "transfer_mib",
+          "gib_s",
+          "n_jobs",
+          "gib_s_err_low",
+          "gib_s_err_high",
+          "transfer"
+        ],
+        "chartTitle": "",
+        "x": "transfer_mib",
+        "y": [
+          "gib_s"
+        ],
+        "group": [
+          "library",
+          "campaign"
+        ],
+        "xLabel": "Transfer size (MiB)",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"operation\", \"access\", \"library\", \"campaign\", \"transfer_mib\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "gib_s_err_low",
+        "errorYHigh": "gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, transfer_mib, nodes, operation, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE valid = 1 AND experiment = 'node_scaling'\n  AND nodes = (SELECT MAX(nodes) FROM ior AS largest\n               WHERE largest.system = ior.system AND largest.valid = 1\n                 AND largest.experiment = 'node_scaling')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "operation",
+              "access",
+              "library",
+              "campaign",
+              "transfer_mib",
+              "gib_s",
+              "n_jobs",
+              "gib_s_err_low",
+              "gib_s_err_high",
+              "transfer"
+            ],
+            "chartTitle": "",
+            "x": "transfer_mib",
+            "y": [
+              "gib_s"
+            ],
+            "group": [
+              "library",
+              "campaign"
+            ],
+            "xLabel": "Transfer size (MiB)",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "library | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"operation\", \"access\", \"library\", \"campaign\", \"transfer_mib\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "gib_s_err_low",
+            "errorYHigh": "gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "operation",
+          "access"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "operation",
+          "access"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "library | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Smoke test",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, operation, transfer_mib, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE experiment = 'smoke'",
+        "plotType": "bar",
+        "columns": [
+          "system",
+          "fs",
+          "operation",
+          "transfer_mib",
+          "access",
+          "campaign",
+          "library",
+          "gib_s",
+          "n_jobs",
+          "gib_s_err_low",
+          "gib_s_err_high",
+          "transfer"
+        ],
+        "chartTitle": "",
+        "x": "library",
+        "y": [
+          "gib_s"
+        ],
+        "group": [
+          "access",
+          "campaign"
+        ],
+        "xLabel": "Library",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "access | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"operation\", \"transfer_mib\", \"access\", \"campaign\", \"library\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+        "errorStyle": "bars",
+        "xScale": "category",
+        "errorYLow": "gib_s_err_low",
+        "errorYHigh": "gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, access, library, operation, transfer_mib, bw_mean_gib_s, bw_min_gib_s, bw_max_gib_s\nFROM ior\nWHERE experiment = 'smoke'",
+            "plotType": "bar",
+            "columns": [
+              "system",
+              "fs",
+              "operation",
+              "transfer_mib",
+              "access",
+              "campaign",
+              "library",
+              "gib_s",
+              "n_jobs",
+              "gib_s_err_low",
+              "gib_s_err_high",
+              "transfer"
+            ],
+            "chartTitle": "",
+            "x": "library",
+            "y": [
+              "gib_s"
+            ],
+            "group": [
+              "access",
+              "campaign"
+            ],
+            "xLabel": "Library",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "access | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: IOR's mean over the repetitions of the job (-i), bars from the\n# slowest to the fastest repetition. Several jobs at one point (different commands) are pooled.\nkeys = [\"system\", \"fs\", \"operation\", \"transfer_mib\", \"access\", \"campaign\", \"library\"]\ndf = (df.groupby(keys, dropna=False)\n        .agg(gib_s=(\"bw_mean_gib_s\", \"mean\"), low=(\"bw_min_gib_s\", \"min\"), high=(\"bw_max_gib_s\", \"max\"),\n             n_jobs=(\"job_key\", \"nunique\"))\n        .reset_index())\ndf[\"gib_s_err_low\"] = df[\"gib_s\"] - df[\"low\"]\ndf[\"gib_s_err_high\"] = df[\"high\"] - df[\"gib_s\"]\ndf = df.drop(columns=[\"low\", \"high\"])\n# Panel titles read \"1 MiB\", \"16 MiB\", ...; the rows stay sorted by the numeric size\ndf[\"transfer\"] = df[\"transfer_mib\"].map(lambda mib: f\"{mib:g} MiB\")\n",
+            "errorStyle": "bars",
+            "xScale": "category",
+            "errorYLow": "gib_s_err_low",
+            "errorYHigh": "gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "operation"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "operation"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "access | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    }
+  ],
+  "style": {
+    "width_in": 0,
+    "height_in": 0,
+    "label_size": 12,
+    "tick_size": 11,
+    "legend_size": 10,
+    "title_size": 11,
+    "line_width": 2,
+    "marker_size": 7
+  }
+}

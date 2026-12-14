@@ -1,0 +1,68 @@
+# IO500 smoke test: short stonewall + small sizes, all phases (extended mode).
+# Finishes in a few minutes. IO500 flags these runs [INVALID] on purpose (stonewall < 300 s):
+# use them to validate the build, the launcher and the file-system path, not for numbers.
+#
+#   sbatchman launch -f jobs_smoke.yaml
+
+variables:
+  nodes: [1]
+  ppn: [4]
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["short"]
+      local: ["local"]
+
+  # File system under test -> directory where IO500 creates its files (must be shared by all nodes)
+  fs:
+    per_cluster:
+      leonardo: ["scratch"]
+      disi: ["disi_scratch"]         # node-local, which is enough because the smoke test uses 1 node
+      local: ["local"]
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/io500"]
+      fast: ["$FAST/io500"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_home: ["$HOME/io500_datafiles"]              # NFSv3, shared, 300 GB quota
+      disi_scratch: ["/scratch/$USER/io500_datafiles"]  # xfs, local to each node
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      fast: ["lustre"]
+      local: ["none"]
+      disi_home: ["nfs"]
+      disi_scratch: ["none"]
+
+  launcher:
+    per_cluster:
+      local: ["mpirun --oversubscribe -np $IO500_NPROCS"]
+      disi: ["srun --mpi=pmix -n $IO500_NPROCS"]   # the Spack Open MPI has no working mpirun
+      default: ["mpirun -np $IO500_NPROCS"]
+
+  # Shell setup for each job; on DISI the software stack comes from Spack, not modules
+  env_setup:
+    per_cluster:
+      disi: ["source ./env_disi.sh"]
+      default: [":"]
+
+  mode: ["extended"]
+  stonewall: [10]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --nprocs $(({nodes} * {ppn})) --stonewall {stonewall} --ior-easy-bs 512m --ior-hard-seg 5000 --md-easy-n 10000 --md-hard-n 5000
+
+command: '{launcher} ./io500/io500 "$IO500_INI" --mode={mode}'
+
+# IO500 removes its files at the end of a successful run; this catches failed runs.
+postprocess: |
+  if [[ -n "$IO500_DATADIR" && "${IO500_DATADIR##*/}" == io500_*_"${SLURM_JOB_ID:-$$}" && -d "$IO500_DATADIR" ]]; then rm -rf -- "$IO500_DATADIR"; fi
+
+# Mark the job CHECK_FAIL if IO500 never printed its final score line
+check: "grep -q '^.SCORE ' $IO500_RESDIR/result_summary.txt"
+
+jobs:
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    config_jobs:
+      - tag: "io500_smoke_{fs}_{mode}"

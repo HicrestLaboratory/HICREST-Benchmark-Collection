@@ -1,0 +1,149 @@
+# IOBench-MPI pilot: run it after the smoke test and before the campaign (jobs.yaml).
+#
+#   sbatchman launch -f jobs_pilot.yaml
+#
+# It runs the commands of jobs.yaml (write, evict, verified read) on every cell and scaling point at a mid
+# size, 3.95 GiB, with one repetition; then one full-size job (31.6 GiB) per cell at two points: 1 rank,
+# which holds the largest share and so tests the slabs, and the largest node point. The points that need
+# GPUs come last, so that waiting for free GPUs does not hold up the rest.
+#
+# Tags are mpi_pilot_<format>_<layout>_<fs>_<size>: parser.py sets experiment = pilot, which the presets
+# of plots.json leave out. Use parse_results.py to export its rows.
+
+# One at a time, so concurrent runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["medium"]
+
+  format: ["netcdf4", "pnetcdf", "zarr"]
+  layout: ["single", "multi"]
+  # Dataset size: pilot (256 time steps) or full (the size of jobs.yaml); set per experiment below
+  shape:
+    map:
+      pilot: ["256,16,360,720"]      # 3.95 GiB
+      full: ["2048,16,360,720"]      # 31.6 GiB
+  chunk: ["1,16,360,720"]
+  collective: [1]
+  slab_mib: [1024]
+
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      disi_home: ["$HOME/iobench_data"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      disi_home: ["none"]
+      disi_scratch: ["none"]
+  stripe_count: ["-1"]
+
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $BENCH_NPROCS"]
+      disi: ["srun --mpi=pmix -n $BENCH_NPROCS"]
+  env_setup:
+    per_cluster:
+      default: [":"]
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321 MPI_IO_HINTS=romio_ds_read=disable"]
+
+  node_pin:
+    per_cluster:
+      default: [""]
+      disi: ["_on_gpu02"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --stripe-count {stripe_count} --format {format} --layout {layout} --nprocs $(({nodes} * {ppn}))
+
+command: |
+  BENCH="{launcher} ./build/mpi_io_bench --format {format} --layout {layout} --path $BENCH_DIR --shape {shape[size]} --chunk {chunk} --collective {collective} --slab-mib {slab_mib}"
+  test -d "$BENCH_DIR" && $BENCH --op write && $BENCH --op evict && $BENCH --op read --verify
+
+postprocess: |
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_mpi_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+check: "test $(grep -c '^.MPI_IO_BENCH. .*.op.:.write.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.op.:.evict.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.verified.:true' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1"
+
+jobs:
+  # 1. The single-node sweep at the pilot size
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:                            # the single-node sweep's file system
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+      size: ["pilot"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [1, 2, 4, 8, 16, 32]
+          disi: [1, 2, 4, 8]
+    config_jobs:
+      - tag: "mpi_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 2. Node scaling at the pilot size
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:                            # shared by all nodes
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+      size: ["pilot"]
+      nodes:
+        per_cluster:
+          default: [1, 2, 4, 8, 16]
+          disi: [1, 2]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+    config_jobs:
+      - tag: "mpi_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 3. Full size, 1 rank: the largest share of one rank, written and read in 32 slabs
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:                            # the single-node sweep's file system
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+      size: ["full"]
+      nodes: [1]
+      ppn: [1]
+    config_jobs:
+      - tag: "mpi_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 4. Full size at the largest node point that needs no GPU on DISI
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:                            # shared by all nodes
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+      size: ["full"]
+      nodes: [2]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+    config_jobs:
+      - tag: "mpi_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 5. DISI only, last: 16 and 32 ranks need 2 and 3 GPUs, and wait until they are free
+  - config: "{partition}__{nodes}n_{ppn}ppn_gpu{node_pin}"
+    variables:
+      fs: ["disi_scratch"]
+      size: ["pilot"]
+      nodes:
+        per_cluster:
+          default: []
+          disi: [1]
+      ppn: [16, 32]
+    config_jobs:
+      - tag: "mpi_pilot_{format}_{layout}_{fs}_{size}"

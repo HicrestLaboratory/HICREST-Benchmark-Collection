@@ -1,0 +1,102 @@
+# SbatchMan configurations for IOR: the resources of each run, per cluster.
+# Same structure as ../IO500/configs.yaml. Only the section whose name matches
+# `sbatchman set-cluster-name <name>` is used.
+#
+#   sbatchman configure -f configs.yaml
+#
+# Cluster sections come in two kinds:
+#
+#   FULL      leonardo, and any cluster added from it: 1 to 16 client nodes, whole nodes.
+#   LIMITED   disi: at most 3 nodes and 8 CPUs per job. Every limit is listed in that section.
+#
+# `local` is a functional test on a workstation, without a scheduler.
+# The values named `default` are the FULL configuration and apply to every cluster without its own value.
+
+variables:
+  # Client nodes
+  nodes:
+    per_cluster:
+      default: [1, 2, 4, 8, 16]
+      disi: [1, 2, 3]                 # LIMITED: the cluster has 3 nodes, gpu[00-02]
+      local: [1]
+  # MPI ranks per node
+  ppn:
+    per_cluster:
+      default: [1, 2, 4, 8, 16, 32]
+      disi: [1, 2, 4, 8]              # LIMITED: a job without GPUs gets at most 8 CPUs in total
+      local: [1, 2, 4]
+  # No default: every cluster names its own partitions
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod", "dcgp_usr_prod"]
+      disi: ["short", "medium"]
+      local: ["local"]
+  # DISI partition wall-time limits
+  time_limit:
+    map:
+      short: ["00:15:00"]
+      medium: ["02:00:00"]
+
+# ---------------------------------------------------------------------------------------------------
+# FULL configuration: Leonardo (CINECA). Not run yet: check every value marked TODO.
+# ---------------------------------------------------------------------------------------------------
+leonardo:
+  scheduler: slurm
+
+  default_conf:
+    account: "CHANGE_ME"            # TODO: the project account
+    qos: "normal"
+    time: "01:00:00"
+    exclusive: true                 # whole nodes: no other job shares the client nodes
+    cpus_per_task: 1
+    modules:
+      - "gcc/12.2.0"
+      - "openmpi/4.1.6--gcc--12.2.0-cuda-12.2"
+      # TODO: parallel HDF5 and PnetCDF built with this Open MPI, as modules or from Spack.
+      # compile.sh needs HDF5_DIR and PNETCDF_DIR.
+    env:
+      - "UCX_IB_SL=1"
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"
+      partition: "{partition}"
+      nodes: "{nodes}"
+      tasks_per_node: "{ppn}"
+
+# ---------------------------------------------------------------------------------------------------
+# LIMITED configuration: DISI "deeplearning" cluster (login node baldo, compute nodes gpu[00-02]).
+#
+#   Limit of the cluster                 Effect on the sweep
+#   3 client nodes                       node scaling stops at 2 nodes x 4 ranks
+#   8 CPUs per job without a GPU         nodes x ppn stays at or below 8
+#   nodes shared with other users        no `exclusive`; other jobs can disturb a measurement
+#
+# The Slurm job_submit filter rejects jobs that do not set --nodes, a task count, --cpus-per-task
+# and --gres=gpu:N. SbatchMan turns `gpus: 0` into `--gres=gpu:0`.
+# ---------------------------------------------------------------------------------------------------
+disi:
+  scheduler: slurm
+
+  default_conf:
+    cpus_per_task: 1
+    gpus: 0
+    # No modules: the EasyBuild modules crash on gpu[00-02]. Jobs source ../IO500/env_disi.sh instead.
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"
+      partition: "{partition}"
+      nodes: "{nodes}"
+      tasks_per_node: "{ppn}"
+      time: "{time_limit[partition]}"
+
+# ---------------------------------------------------------------------------------------------------
+# Workstation or login-node functional test, no scheduler. Only 1 node makes sense here.
+# ---------------------------------------------------------------------------------------------------
+local:
+  scheduler: local
+
+  default_conf:
+    time: "00:30:00"
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"

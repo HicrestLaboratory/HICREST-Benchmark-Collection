@@ -1,0 +1,6 @@
+# IOR sources and binaries built by compile.sh
+ior-full/
+# SbatchMan project state, parsed outputs, leftover data
+SbatchMan/
+results/
+datafiles/

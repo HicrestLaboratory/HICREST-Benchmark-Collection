@@ -1,0 +1,87 @@
+# IOR smoke test: every valid API and layout combination, 1 node, 16 MiB per rank.
+#
+#   sbatchman launch -f jobs_smoke.yaml
+
+variables:
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["short"]
+      local: ["local"]
+  nodes: [1]
+  ppn: [4]
+
+  fs:
+    per_cluster:
+      leonardo: ["scratch"]
+      disi: ["disi_scratch"]         # node-local, which is enough because the smoke test uses 1 node
+      local: ["local"]
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/ior"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_scratch: ["/scratch/$USER/ior_datafiles"]
+
+  ts: ["1m"]
+  bs: ["16m"]
+
+  layout_flag:
+    map:
+      fpp: ["-F"]
+      shared: [""]
+  coll_flag:
+    map:
+      indep: [""]
+      coll: ["-c"]
+
+  launcher:
+    per_cluster:
+      local: ["mpirun --oversubscribe -np $IOR_NPROCS"]
+      disi: ["srun --mpi=pmix -n $IOR_NPROCS"]   # the Spack Open MPI has no working mpirun
+      default: ["mpirun -np $IOR_NPROCS"]
+
+  env_setup:
+    per_cluster:
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321"]
+      default: [":"]
+
+preprocess: |
+  {env_setup}
+  export IOR_NPROCS=$(({nodes} * {ppn}))
+  export IOR_DATADIR={datadir_root[fs]}/ior_${SBATCHMAN_JOB_TAG}_${SLURM_JOB_ID}
+  mkdir -p "$IOR_DATADIR"
+
+command: '{launcher} ./ior-full/install/bin/ior -a {api} {layout_flag[layout]} {coll_flag[coll]} -t {ts} -b {bs} -s 1 -i 1 -w -r -R -e -g -o "$IOR_DATADIR/testfile" -O summaryFormat=JSON -O summaryFile=$SBATCHMAN_JOB_DIR/ior.json'
+
+postprocess: |
+  if [[ -n "$IOR_DATADIR" && "$IOR_DATADIR" == */ior_* && -d "$IOR_DATADIR" ]]; then rm -rf -- "$IOR_DATADIR"; fi
+
+# CHECK_FAIL unless the JSON has the read result and IOR reported no data error (-R). IOR's exit code is
+# not used: it is the error count modulo 256. The patterns use . for double quotes, which this field
+# cannot contain.
+check: "grep -q '.operation.: .read.' $SBATCHMAN_JOB_DIR/ior.json && ! grep -qs 'Incorrect data on read' $SBATCHMAN_JOB_DIR/stdout.log $SBATCHMAN_JOB_DIR/stderr.log"
+
+jobs:
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["POSIX", "MPIIO", "HDF5"]
+      layout: ["fpp"]
+      coll: ["indep"]
+    config_jobs:
+      - tag: "ior_smoke_{api}_{layout}_{coll}"
+
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["POSIX", "MPIIO", "HDF5", "NCMPI"]
+      layout: ["shared"]
+      coll: ["indep"]
+    config_jobs:
+      - tag: "ior_smoke_{api}_{layout}_{coll}"
+
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["MPIIO", "HDF5", "NCMPI"]
+      layout: ["shared"]
+      coll: ["coll"]
+    config_jobs:
+      - tag: "ior_smoke_{api}_{layout}_{coll}"

@@ -1,0 +1,163 @@
+# IOBench-Dask pilot: run it after the smoke test and before the campaign (jobs.yaml).
+#
+#   sbatchman launch -f jobs_pilot.yaml
+#
+# It runs the commands of jobs.yaml (write, evict, verified read) on every cell and scaling point at a mid
+# size, 3.95 GiB, with one repetition; then one full-size job (31.6 GiB) per cell at two points: 1 worker,
+# which writes the whole dataset alone, and the largest node point. Experiment 5 measures whether the
+# scheduler and the client, which have no CPU of their own, slow the workers down.
+# The points that need GPUs come last, so that waiting for free GPUs does not hold up the rest.
+#
+# Tags are dask_pilot_<...>: parser.py sets experiment = pilot, which the presets of plots.json leave out.
+# Use parse_results.py to export its rows.
+
+# One at a time, so concurrent runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["medium"]
+
+  format: ["netcdf", "zarr"]
+  layout: ["single", "multi"]
+  # Dataset size: pilot (256 time steps) or full (the size of jobs.yaml); set per experiment below
+  shape:
+    map:
+      pilot: ["256,16,360,720"]      # 3.95 GiB
+      full: ["2048,16,360,720"]      # 31.6 GiB
+  chunk: ["1,16,360,720"]
+
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      disi_home: ["$HOME/iobench_data"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+
+  dask_threads: [1]
+  dask_memory_limit:
+    per_cluster:
+      default: ["8GiB"]
+      disi: ["6GiB"]
+  dask_local_dir:
+    per_cluster:
+      default: ["/tmp/$USER"]
+  dask_report: ["--report-dir $SBATCHMAN_JOB_DIR"]
+  env_setup:
+    per_cluster:
+      default: ["source ${IOBENCH_VENV:-$HOME/venvs/iobench}/bin/activate"]
+  node_pin:
+    per_cluster:
+      default: [""]
+      disi: ["_on_gpu02"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --threads {dask_threads} --memory-limit {dask_memory_limit} --local-directory {dask_local_dir}
+  start_dask_cluster {ppn}
+
+command: |
+  BENCH="python dask_io_bench.py --format {format} --layout {layout} --path $BENCH_DIR --shape {shape[size]} --chunk {chunk} --workers $(({nodes} * {ppn})) --threads {dask_threads} --memory-limit {dask_memory_limit} --nodes {nodes} {dask_report} $DASK_SCHEDULER_ARGS"
+  test -d "$BENCH_DIR" && $BENCH --op write && $BENCH --op evict && $BENCH --op read --verify
+
+postprocess: |
+  stop_dask_cluster
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_dask_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+check: "test $(grep -c '^.DASK_IO_BENCH. .*.op.: .write.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.DASK_IO_BENCH. .*.op.: .evict.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.DASK_IO_BENCH. .*.verified.: true' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1"
+
+jobs:
+  # 1. The single-node sweep at the pilot size
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:                            # the single-node sweep's file system
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+      size: ["pilot"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [1, 2, 4, 8, 16, 32]
+          disi: [1, 2, 4, 8]
+    config_jobs:
+      - tag: "dask_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 2. Node scaling at the pilot size
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:                            # shared by all nodes
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+      size: ["pilot"]
+      nodes:
+        per_cluster:
+          default: [1, 2, 4, 8, 16]
+          disi: [1, 2]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+    config_jobs:
+      - tag: "dask_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 3. Full size, 1 worker: the whole dataset through one worker
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+      size: ["full"]
+      nodes: [1]
+      ppn: [1]
+    config_jobs:
+      - tag: "dask_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 4. Full size at the largest node point that needs no GPU on DISI
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+      size: ["full"]
+      nodes: [2]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+    config_jobs:
+      - tag: "dask_pilot_{format}_{layout}_{fs}_{size}"
+
+  # 5. Scheduler and client CPUs: 4 workers in a job of 4 CPUs, where the scheduler and the client
+  #    share the workers' CPUs, and in a job of 8 CPUs, where 4 CPUs are left for them; 3 repetitions
+  - config: "{partition}__{nodes}n_{cpus}ppn{node_pin}"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+      size: ["pilot"]
+      nodes: [1]
+      ppn: [4]                       # Dask workers per node
+      cpus: [4, 8]                   # Slurm tasks per node, one CPU each
+      rep: [1, 2, 3]
+    config_jobs:
+      - tag: "dask_pilot_spare{cpus}_{format}_{layout}_{fs}_r{rep}"
+
+  # 6. DISI only, last: 16 and 32 workers need 2 and 3 GPUs, and wait until they are free
+  - config: "{partition}__{nodes}n_{ppn}ppn_gpu{node_pin}"
+    variables:
+      fs: ["disi_scratch"]
+      size: ["pilot"]
+      nodes:
+        per_cluster:
+          default: []
+          disi: [1]
+      ppn: [16, 32]
+    config_jobs:
+      - tag: "dask_pilot_{format}_{layout}_{fs}_{size}"

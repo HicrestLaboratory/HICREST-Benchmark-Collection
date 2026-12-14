@@ -1,0 +1,5 @@
+# SbatchMan project state, parsed outputs, leftover data
+SbatchMan/
+results/
+datafiles/
+__pycache__/

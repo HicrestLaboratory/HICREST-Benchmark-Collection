@@ -1,0 +1,154 @@
+# IOR micro-baseline: the I/O libraries and transfer sizes of the application benchmark, as a bridge
+# between IO500's POSIX numbers and the Zarr and NetCDF results.
+#
+#   sbatchman launch -f jobs.yaml --dry-run
+#   sbatchman launch -f jobs.yaml
+#
+# The transfer sizes mirror the chunk sizes of the application benchmarks (../IOBench-MPI, ../IOBench-Dask).
+# Each job writes bs x ranks of data, so check the quota before raising bs.
+#
+# Every value that depends on the cluster is a `per_cluster` variable in this file. The cluster is
+# chosen with `sbatchman set-cluster-name <name>`, so no script has to be edited to change cluster.
+#
+# ---------------------------------------------------------------------------------------------------
+# FULL configuration: the `default` values. They apply to leonardo and to any cluster without its own
+# value. IOR has no official rules; these are the requirements this sweep sets for itself:
+#
+#   Requirement                           Where it is met
+#   same code as IO500                    compile.sh builds the IOR commit that the IO500 release pins
+#   node scaling of 1 to 16 nodes         `nodes`, with 16 ranks per node
+#   reads not served from memory          -C: each rank reads another node's data, so use 2 or more nodes
+#   data durable inside the timing        -e: fsync at close
+#   correct data                          -R: every value read is checked
+#   repeatability                         -i 3: three repetitions inside each job
+#   shared file striped on Lustre         `fs_tuning: lustre`, applied in `preprocess`
+#
+# ---------------------------------------------------------------------------------------------------
+# LIMITED configuration: the `disi` values.
+#
+#   Limit of DISI                              Setting here
+#   3 nodes; 8 CPUs per job without a GPU      1 and 2 nodes with 4 ranks each
+#   /home is the only shared file system,      the sweep runs there; 1 GiB per rank keeps a job at 8 GiB
+#     with a 300 GB quota
+#   /home is NFS                               `env_setup` selects ROMIO, 7 times faster than OMPIO there
+#   1 TiB of memory per node, no cache drop    1-node reads can come from the page cache
+# ---------------------------------------------------------------------------------------------------
+
+# Run the jobs one at a time so concurrent IOR runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["medium"]
+      local: ["local"]
+  nodes:
+    per_cluster:
+      default: [1, 2, 4, 8, 16]
+      disi: [1, 2]                   # LIMITED: nodes x ppn <= 8
+      local: [1]
+  ppn:
+    per_cluster:
+      default: [16]
+      disi: [4]                      # LIMITED: a job without GPUs gets at most 8 CPUs in total
+      local: [4]
+
+  # File system under test; it must be shared by all nodes of a run. No default.
+  fs:
+    per_cluster:
+      leonardo: ["scratch"]
+      disi: ["disi_home"]            # LIMITED: the only file system shared by all nodes
+      local: ["local"]
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/ior"]
+      fast: ["$FAST/ior"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_home: ["$HOME/ior_datafiles"]
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      fast: ["lustre"]
+      local: ["none"]
+      disi_home: ["none"]
+
+  ts: ["1m", "16m", "128m"]
+  # Data per rank. Raise it for a cluster whose storage writes 1 GiB per rank in a few seconds.
+  bs: ["1g"]
+
+  # -F for file per process, nothing for one shared file
+  layout_flag:
+    map:
+      fpp: ["-F"]
+      shared: [""]
+  # -c for collective I/O, nothing for independent I/O
+  coll_flag:
+    map:
+      indep: [""]
+      coll: ["-c"]
+
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $IOR_NPROCS"]
+      disi: ["srun --mpi=pmix -n $IOR_NPROCS"]   # LIMITED: the Spack Open MPI has no working mpirun
+      local: ["mpirun --oversubscribe -np $IOR_NPROCS"]
+
+  # Shell setup of each job. FULL: nothing, the software comes from `modules` in configs.yaml.
+  # LIMITED: the Spack stack, and ROMIO as the MPI-IO layer: on the NFS /home it wrote 7 times
+  # faster than the default OMPIO.
+  env_setup:
+    per_cluster:
+      default: [":"]
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321"]
+
+preprocess: |
+  {env_setup}
+  export IOR_NPROCS=$(({nodes} * {ppn}))
+  export IOR_DATADIR={datadir_root[fs]}/ior_${SBATCHMAN_JOB_TAG}_${SLURM_JOB_ID}
+  mkdir -p "$IOR_DATADIR"
+  if [[ "{fs_tuning[fs]}" == lustre && "{layout}" == shared ]] && command -v lfs >/dev/null; then lfs setstripe -c -1 "$IOR_DATADIR"; fi
+
+# -R checks every value read: shared-file writes on NFS can return incorrect data
+command: '{launcher} ./ior-full/install/bin/ior -a {api} {layout_flag[layout]} {coll_flag[coll]} -t {ts} -b {bs} -s 1 -i 3 -w -r -R -C -e -g -o "$IOR_DATADIR/testfile" -O summaryFormat=JSON -O summaryFile=$SBATCHMAN_JOB_DIR/ior.json'
+
+postprocess: |
+  if [[ -n "$IOR_DATADIR" && "$IOR_DATADIR" == */ior_* && -d "$IOR_DATADIR" ]]; then rm -rf -- "$IOR_DATADIR"; fi
+
+# CHECK_FAIL unless the JSON has the read result and IOR reported no data error (-R). IOR's exit code is
+# not used: it is the error count modulo 256. The patterns use . for double quotes, which this field
+# cannot contain.
+check: "grep -q '.operation.: .read.' $SBATCHMAN_JOB_DIR/ior.json && ! grep -qs 'Incorrect data on read' $SBATCHMAN_JOB_DIR/stdout.log $SBATCHMAN_JOB_DIR/stderr.log"
+
+# Collective I/O needs a shared file, and IOR has no file-per-process mode for PnetCDF (NCMPI),
+# so the valid combinations are listed as separate entries.
+# parser.py reads every tag of this file as the node_scaling experiment, and tags with "smoke" as their
+# second word as smoke tests: keep the ior_<api>_... pattern when adding entries.
+jobs:
+  # File per process
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["POSIX", "MPIIO", "HDF5"]
+      layout: ["fpp"]
+      coll: ["indep"]
+    config_jobs:
+      - tag: "ior_{api}_{layout}_{coll}_{ts}_{bs}_{fs}"
+
+  # One shared file, independent I/O
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["POSIX", "MPIIO", "HDF5", "NCMPI"]
+      layout: ["shared"]
+      coll: ["indep"]
+    config_jobs:
+      - tag: "ior_{api}_{layout}_{coll}_{ts}_{bs}_{fs}"
+
+  # One shared file, collective I/O
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      api: ["MPIIO", "HDF5", "NCMPI"]
+      layout: ["shared"]
+      coll: ["coll"]
+    config_jobs:
+      - tag: "ior_{api}_{layout}_{coll}_{ts}_{bs}_{fs}"

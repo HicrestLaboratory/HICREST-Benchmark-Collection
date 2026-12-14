@@ -1,0 +1,143 @@
+# SbatchMan configurations for IOBench-MPI: the resources of each run, per cluster.
+# Same structure as ../IO500/configs.yaml. Only the section whose name matches
+# `sbatchman set-cluster-name <name>` is used.
+#
+#   sbatchman configure -f configs.yaml
+#
+# Cluster sections come in two kinds:
+#
+#   FULL      leonardo, and any cluster added from it: 1 to 16 nodes, up to 32 ranks per node,
+#             whole nodes.
+#   LIMITED   disi: 3 nodes; 8 CPUs per job without a GPU, 12 CPUs per GPU with GPUs.
+#             Every limit is listed in that section.
+#
+# `local` is a functional test on a workstation, without a scheduler.
+# The values named `default` are the FULL configuration and apply to every cluster without its own value.
+
+variables:
+  nodes:
+    per_cluster:
+      default: [1, 2, 4, 8, 16]
+      disi: [1, 2, 3]                 # LIMITED: the cluster has 3 nodes, gpu[00-02]
+      local: [1]
+  # MPI ranks per node
+  ppn:
+    per_cluster:
+      default: [1, 2, 4, 8, 16, 32]
+      local: [1, 2, 4]
+  # No default: every cluster names its own partitions
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod", "dcgp_usr_prod"]
+      disi: ["short", "medium"]
+      local: ["local"]
+  # DISI partition wall-time limits
+  time_limit:
+    map:
+      short: ["00:15:00"]
+      medium: ["02:00:00"]
+  # DISI: GPUs per node for the `_gpu` configs. The submit filter allows 12 CPUs per GPU, counted over the
+  # whole job, so 16 CPUs need 2 GPUs and 32 CPUs need 3.
+  gpus_for_ppn:
+    map:
+      "1": [1]
+      "2": [1]
+      "4": [1]
+      "8": [1]
+      "16": [2]
+      "32": [3]
+
+# ---------------------------------------------------------------------------------------------------
+# FULL configuration: Leonardo (CINECA). Not run yet: check every value marked TODO.
+# ---------------------------------------------------------------------------------------------------
+leonardo:
+  scheduler: slurm
+
+  default_conf:
+    account: "CHANGE_ME"            # TODO: the project account
+    qos: "normal"
+    time: "01:00:00"
+    exclusive: true                 # whole nodes: all the memory of a node, and no other job on it
+    cpus_per_task: 1
+    modules:
+      - "gcc/12.2.0"
+      - "openmpi/4.1.6--gcc--12.2.0-cuda-12.2"
+      # TODO: parallel netCDF-C (on parallel HDF5) and PnetCDF built with this Open MPI, as modules
+      # or from Spack. compile.sh needs nc-config and PNETCDF_DIR.
+    env:
+      - "UCX_IB_SL=1"
+    # SIGTERM to the job steps 2 minutes before the time limit: the command stops and postprocess
+    # removes the data (see setup_run.sh)
+    custom_headers:
+      - "#SBATCH --signal=TERM@120"
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"
+      partition: "{partition}"
+      nodes: "{nodes}"
+      tasks_per_node: "{ppn}"
+
+# ---------------------------------------------------------------------------------------------------
+# LIMITED configuration: DISI "deeplearning" cluster (login node baldo, compute nodes gpu[00-02]).
+# Checked on 2026-11-12 against /etc/slurm/job_submit.lua and with sbatch --test-only.
+#
+#   Limit of the cluster                 Setting here
+#   3 nodes                              node scaling stops at 2 nodes: rank counts are powers of 2
+#   8 CPUs per job without a GPU         configs ending in `_gpu` ask for GPUs: the submit filter allows
+#   12 CPUs per GPU, counted over all    12 CPUs per GPU, counting the CPUs of all nodes against the GPUs
+#   nodes of the job                     of one node, so 16 ranks need 2 GPUs and 32 ranks 3 (gpus_for_ppn).
+#                                        Such a job waits until that many GPUs are free on the node, and
+#                                        holds them unused
+#   7 GiB of memory per CPU by default   enough: each rank holds one slab of at most 1 GiB, twice when it
+#                                        verifies (--slab-mib in jobs.yaml). The memory request is not
+#                                        enforced at run time (cgroup.conf has no ConstrainRAMSpace)
+#   /scratch is local to each node       configs ending in `_on_gpu02` pin a run to gpu02, the node
+#                                        of the IO500 baseline
+#   nodes shared with other users        no `exclusive`; other jobs can disturb a measurement
+#
+# The Slurm job_submit filter rejects jobs that do not set --nodes, a task count, --cpus-per-task
+# and --gres=gpu:N. SbatchMan turns `gpus: 0` into `--gres=gpu:0`.
+# ---------------------------------------------------------------------------------------------------
+disi:
+  scheduler: slurm
+
+  default_conf:
+    cpus_per_task: 1
+    gpus: 0
+    # No modules: the EasyBuild modules crash on gpu[00-02]. Jobs source ../IO500/env_disi.sh instead.
+    # SIGTERM to the job steps 2 minutes before the time limit: the command stops and postprocess
+    # removes the data (see setup_run.sh)
+    custom_headers:
+      - "#SBATCH --signal=TERM@120"
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"
+      partition: "{partition}"
+      nodes: "{nodes}"
+      tasks_per_node: "{ppn}"
+      time: "{time_limit[partition]}"
+    - name: "{partition}__1n_{ppn}ppn_on_gpu02"
+      partition: "{partition}"
+      nodes: 1
+      tasks_per_node: "{ppn}"
+      time: "{time_limit[partition]}"
+      nodelist: "gpu02"
+    - name: "{partition}__1n_{ppn}ppn_gpu_on_gpu02"
+      partition: "{partition}"
+      nodes: 1
+      tasks_per_node: "{ppn}"
+      time: "{time_limit[partition]}"
+      gpus: "{gpus_for_ppn[ppn]}"
+      nodelist: "gpu02"
+
+# ---------------------------------------------------------------------------------------------------
+# Workstation or login-node functional test, no scheduler. Only 1 node makes sense here.
+# ---------------------------------------------------------------------------------------------------
+local:
+  scheduler: local
+
+  default_conf:
+    time: "00:30:00"
+
+  configs:
+    - name: "{partition}__{nodes}n_{ppn}ppn"

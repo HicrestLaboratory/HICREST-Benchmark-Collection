@@ -1,0 +1,8 @@
+# IO500 sources/binaries built by compile.sh
+io500/
+# SbatchMan project state, parsed outputs, leftover data
+SbatchMan/
+results/
+datafiles/
+# Compiled stack check
+check_parallel_netcdf

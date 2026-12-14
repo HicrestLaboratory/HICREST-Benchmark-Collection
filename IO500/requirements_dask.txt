@@ -1,0 +1,19 @@
+# Python environment for the Dask track. Versions stay fixed for the whole campaign.
+# They need Python 3.12 or newer (see ../IOBench-Dask/compile.sh).
+# mpi4py is installed separately so that it builds against the MPI from env_disi.sh:
+#   MPICC=mpicc pip install --no-binary mpi4py mpi4py==4.1.2
+numpy==2.5.4
+pandas==3.1.1
+pyarrow==26.0.1
+xarray==2026.9.0
+dask==2026.8.0
+distributed==2026.8.0
+dask-jobqueue==0.9.0
+dask-mpi==2026.3.0
+zarr==3.4.2
+numcodecs==0.17.1
+h5netcdf==1.8.2
+h5py==3.16.0
+netCDF4==1.7.5.1.post1
+# Renders the Dask performance report that the job files request with --report-dir
+bokeh==3.10.2

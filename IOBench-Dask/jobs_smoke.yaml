@@ -1,0 +1,65 @@
+# IOBench-Dask smoke test: every format and layout, 1 node, 4 workers, the smallest size, all operations.
+# It uses the same setup_run.sh and report options as jobs.yaml, so it tests what the campaign runs, and
+# every step verifies.
+#
+#   sbatchman launch -f jobs_smoke.yaml
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["short"]
+      local: ["local"]
+  nodes: [1]
+  ppn: [4]
+
+  fs:
+    per_cluster:
+      leonardo: ["scratch"]
+      disi: ["disi_scratch"]         # node-local, which is enough because the smoke test uses 1 node
+      local: ["local"]
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+
+  format: ["netcdf", "zarr"]
+  layout: ["single", "multi"]
+
+  # Dask workers: the same variables as in jobs.yaml
+  dask_threads: [1]
+  dask_memory_limit:
+    per_cluster:
+      default: ["8GiB"]
+      disi: ["6GiB"]
+  dask_local_dir:
+    per_cluster:
+      default: ["/tmp/$USER"]
+  dask_report: ["--report-dir $SBATCHMAN_JOB_DIR"]
+
+  env_setup:
+    per_cluster:
+      default: ["source ${IOBENCH_VENV:-$HOME/venvs/iobench}/bin/activate"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --threads {dask_threads} --memory-limit {dask_memory_limit} --local-directory {dask_local_dir}
+  start_dask_cluster {ppn}
+
+command: |
+  BENCH="python dask_io_bench.py --format {format} --layout {layout} --path $BENCH_DIR --shape 64,4,90,180 --chunk 8,4,90,180 --workers $(({nodes} * {ppn})) --threads {dask_threads} --memory-limit {dask_memory_limit} --nodes {nodes} --verify {dask_report} $DASK_SCHEDULER_ARGS"
+  test -d "$BENCH_DIR" && $BENCH --op write && $BENCH --op evict && $BENCH --op read && $BENCH --op read-ts && $BENCH --op read-slice
+
+postprocess: |
+  stop_dask_cluster
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_dask_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+# One evict line and four verified lines: the write and the three reads
+check: "test $(grep -c '^.DASK_IO_BENCH. .*.op.: .evict.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.DASK_IO_BENCH. .*.verified.: true' $SBATCHMAN_JOB_DIR/stdout.log) -eq 4"
+
+jobs:
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    config_jobs:
+      - tag: "dask_smoke_{format}_{layout}_{fs}"

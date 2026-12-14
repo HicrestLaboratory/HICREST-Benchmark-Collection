@@ -1,0 +1,202 @@
+# IOBench-MPI, the MPI-C track of the I/O benchmark: the core matrix (see README.md).
+#
+#   sbatchman launch -f jobs.yaml --dry-run
+#   sbatchman launch -f jobs.yaml
+#
+# Each job writes the dataset, drops it from the page cache of its nodes (--op evict), then reads it back
+# and verifies every value. The steps are joined with &&, so a failed step stops the job and marks it
+# FAILED.
+#
+# Every value that depends on the cluster is a `per_cluster` variable in this file, and every option
+# of setup_run.sh and of mpi_io_bench is set here. The cluster is chosen with
+# `sbatchman set-cluster-name <name>`, so no script has to be edited to change cluster.
+#
+# ---------------------------------------------------------------------------------------------------
+# FULL configuration: the `default` values. They apply to leonardo and to any cluster without its own
+# value, and follow the benchmark design:
+#
+#   Requirement                               Where it is met
+#   the same dataset on every cluster         `shape` and `chunk`: 31.6 GiB, one time step per chunk
+#   rank counts are powers of 2               2048 time steps divide by every count up to 2048
+#   single-node sweep of 1 to 32 ranks        experiment 1
+#   node scaling of 1 to 16 nodes             experiment 2, with 16 ranks per node
+#   at least 3 repetitions per point          `rep`
+#   every value read is verified              --verify on the read step
+#   reads from storage, not from memory       --op evict drops the data from the page cache of every
+#                                             node before the read; with 2 or more nodes each rank also
+#                                             reads another node's data. The read line reports
+#                                             cache_resident, the share still cached when it started
+#   data durable inside the timing            every rank syncs what it wrote, in the close phase
+#   memory independent of the dataset size    each rank writes and reads in slabs of `slab_mib`
+#   one shared NetCDF file striped on Lustre  `fs_tuning: lustre` and `stripe_count`
+#
+# ---------------------------------------------------------------------------------------------------
+# LIMITED configuration: the `disi` values.
+#
+#   Limit of DISI                              Setting here
+#   3 nodes; 8 CPUs per job without a GPU      sweep of 1 to 8 ranks; node scaling of 1 and 2 nodes x 4 ranks
+#                                              (3 nodes give no power of 2)
+#   12 CPUs per GPU, counted over the job      experiment 3: 16 and 32 ranks with 2 and 3 GPUs (configs.yaml)
+#   /scratch is local to each node             the sweep runs there, pinned to gpu02
+#   /home is the only shared file system       node scaling runs there; it is NFS, so `env_setup` selects ROMIO
+#   1 TiB of memory per node, no cache drop    --op evict drops the job's own files from the page cache
+#                                              (posix_fadvise), which needs no root; the NFS server's own
+#                                              cache cannot be dropped
+# ---------------------------------------------------------------------------------------------------
+
+# Run the jobs one at a time so concurrent runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["medium"]
+      local: ["local"]
+
+  format: ["netcdf4", "pnetcdf", "zarr"]
+  layout: ["single", "multi"]
+  # The dataset: time,level,lat,lon. The time length must divide by every rank count used.
+  shape:
+    per_cluster:
+      default: ["2048,16,360,720"]   # 31.6 GiB
+      local: ["64,4,90,180"]         # 16.6 MB, for a functional test
+  chunk:
+    per_cluster:
+      default: ["1,16,360,720"]      # one time step, 15.8 MiB
+      local: ["8,4,90,180"]
+  collective: [1]                    # collective I/O for one shared NetCDF file
+  # Each rank writes and reads its part in slabs of at most this many MiB (whole time chunks), so its
+  # memory does not grow with the dataset: one slab buffer, and a second one to verify
+  slab_mib: [1024]
+  rep: [1, 2, 3]                     # part of the tag: SbatchMan skips identical jobs
+
+  # File system under test (the variable `fs`) is set per experiment, under `jobs` below
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_home: ["$HOME/iobench_data"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+  # Tuning applied by setup_run.sh: none | lustre
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      local: ["none"]
+      disi_home: ["none"]
+      disi_scratch: ["none"]
+  # Lustre stripe count of one shared NetCDF file; -1 is all OSTs. Ignored without `fs_tuning: lustre`.
+  stripe_count: ["-1"]
+
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $BENCH_NPROCS"]
+      disi: ["srun --mpi=pmix -n $BENCH_NPROCS"]   # LIMITED: the Spack Open MPI has no working mpirun
+      local: ["mpirun --oversubscribe -np $BENCH_NPROCS"]
+
+  # Shell setup of each job. FULL: nothing, the software comes from `modules` in configs.yaml.
+  # LIMITED: the Spack stack, and ROMIO as the MPI-IO layer: on the NFS /home it wrote shared files 7 times
+  # faster than the default OMPIO (measured with IO500), and it read faster on both file systems. ROMIO's data sieving
+  # for reads is switched off: with it, reading one shared netCDF-4 file ran at 0.03 GiB/s on /scratch,
+  # without it at 4.2 GiB/s (2026-11-12). More hints: MPI_IO_HINTS="key=value;key=value"
+  env_setup:
+    per_cluster:
+      default: [":"]
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321 MPI_IO_HINTS=romio_ds_read=disable"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --stripe-count {stripe_count} --format {format} --layout {layout} --nprocs $(({nodes} * {ppn}))
+
+command: |
+  BENCH="{launcher} ./build/mpi_io_bench --format {format} --layout {layout} --path $BENCH_DIR --shape {shape} --chunk {chunk} --collective {collective} --slab-mib {slab_mib}"
+  test -d "$BENCH_DIR" && $BENCH --op write && $BENCH --op evict && $BENCH --op read --verify
+
+# Removes only the job's own folder, named after its job ID
+postprocess: |
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_mpi_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+# CHECK_FAIL unless there is one write line, one evict line and one verified read line. The patterns use
+# . for the double quotes of the JSON, which this field cannot contain.
+check: "test $(grep -c '^.MPI_IO_BENCH. .*.op.:.write.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.op.:.evict.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.verified.:true' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1"
+
+# The second word of each tag names the experiment for parser.py and plots.json: sweep = ppn_sweep,
+# nodes = node_scaling (smoke, pilot and the optional set in other files). Keep it when adding an
+# experiment or a cluster. `nodes` is the number of nodes, `ppn` the MPI ranks per node; together they
+# pick the config.
+jobs:
+  # 1. Ranks per node, on one node
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      node_pin:                      # LIMITED: /scratch is local to each node, so the sweep stays on one
+        per_cluster:
+          default: [""]
+          disi: ["_on_gpu02"]
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]     # LIMITED: node-local, which is enough for 1 node
+          local: ["local"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [1, 2, 4, 8, 16, 32]
+          disi: [1, 2, 4, 8]         # LIMITED: 16 and 32 ranks are in experiment 3
+          local: [1, 2, 4]
+    config_jobs:
+      - tag: "mpi_sweep_{format}_{layout}_{fs}_r{rep}"
+
+  # 2. Node scaling, at a fixed number of ranks per node
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]        # LIMITED: the only file system shared by all nodes
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [1, 2, 4, 8, 16]
+          disi: [1, 2]               # LIMITED: nodes x ppn <= 8 without a GPU, and a power of 2
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+          local: [4]
+    config_jobs:
+      - tag: "mpi_nodes_{format}_{layout}_{fs}_r{rep}"
+
+  # 3. LIMITED only: the rest of the DISI sweep. More than 8 CPUs needs GPUs: 2 for 16 ranks, 3 for 32.
+  # Two entries, so that all 32-rank jobs run before the 16-rank ones (`sequential: true` keeps the file
+  # order): each job then needs no more GPUs than the one before it, and can start on the GPUs that job
+  # frees. In the pilot, where 16 and 32 alternated, 3-GPU jobs after 2-GPU jobs waited up to 17 hours.
+  - config: "{partition}__{nodes}n_{ppn}ppn_gpu{node_pin}"
+    variables:
+      node_pin:
+        per_cluster:
+          default: [""]
+          disi: ["_on_gpu02"]
+      fs: ["disi_scratch"]
+      nodes:
+        per_cluster:
+          default: []                # no job on other clusters
+          disi: [1]
+      ppn: [32]
+    config_jobs:
+      - tag: "mpi_sweep_{format}_{layout}_{fs}_r{rep}"
+  - config: "{partition}__{nodes}n_{ppn}ppn_gpu{node_pin}"
+    variables:
+      node_pin:
+        per_cluster:
+          default: [""]
+          disi: ["_on_gpu02"]
+      fs: ["disi_scratch"]
+      nodes:
+        per_cluster:
+          default: []                # no job on other clusters
+          disi: [1]
+      ppn: [16]
+    config_jobs:
+      - tag: "mpi_sweep_{format}_{layout}_{fs}_r{rep}"

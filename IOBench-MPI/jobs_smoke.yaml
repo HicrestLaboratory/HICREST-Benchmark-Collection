@@ -1,0 +1,65 @@
+# IOBench-MPI smoke test: every format and layout, 1 node, 4 ranks, the smallest size, all operations.
+# It uses the same setup_run.sh options as jobs.yaml, so it tests what the campaign runs. Slabs of 1 MiB
+# make each rank write and read its part in 2 slabs, and every step verifies.
+#
+#   sbatchman launch -f jobs_smoke.yaml
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["short"]
+      local: ["local"]
+  nodes: [1]
+  ppn: [4]
+
+  fs:
+    per_cluster:
+      leonardo: ["scratch"]
+      disi: ["disi_scratch"]         # node-local, which is enough because the smoke test uses 1 node
+      local: ["local"]
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      local: ["none"]
+      disi_scratch: ["none"]
+  stripe_count: ["-1"]
+
+  format: ["netcdf4", "pnetcdf", "zarr"]
+  layout: ["single", "multi"]
+
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $BENCH_NPROCS"]
+      disi: ["srun --mpi=pmix -n $BENCH_NPROCS"]
+      local: ["mpirun --oversubscribe -np $BENCH_NPROCS"]
+
+  env_setup:
+    per_cluster:
+      default: [":"]
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321 MPI_IO_HINTS=romio_ds_read=disable"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --stripe-count {stripe_count} --format {format} --layout {layout} --nprocs $(({nodes} * {ppn}))
+
+command: |
+  BENCH="{launcher} ./build/mpi_io_bench --format {format} --layout {layout} --path $BENCH_DIR --shape 64,4,90,180 --chunk 8,4,90,180 --slab-mib 1 --verify"
+  test -d "$BENCH_DIR" && $BENCH --op write && $BENCH --op evict && $BENCH --op read && $BENCH --op read-ts && $BENCH --op read-slice
+
+postprocess: |
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_mpi_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+# One evict line and four verified lines: the write and the three reads
+check: "test $(grep -c '^.MPI_IO_BENCH. .*.op.:.evict.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.verified.:true' $SBATCHMAN_JOB_DIR/stdout.log) -eq 4"
+
+jobs:
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    config_jobs:
+      - tag: "mpi_smoke_{format}_{layout}_{fs}"

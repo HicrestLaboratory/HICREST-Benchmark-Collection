@@ -1,0 +1,23 @@
+# I/O software stack for DISI, built with Spack.
+#
+# The EasyBuild modules on DISI crash with "Illegal instruction" on gpu[00-02], so the
+# whole stack is built here with the system GCC, including MPI. x86_64_v3 is the newest
+# CPU level shared by the Intel login node and all the AMD compute nodes.
+spack:
+  specs:
+  - openmpi@4.1 schedulers=slurm
+  - hdf5+mpi
+  - parallel-netcdf~fortran
+  - netcdf-c+mpi+parallel-netcdf
+  - darshan-runtime
+  - darshan-util
+  concretizer:
+    unify: true
+  packages:
+    all:
+      require:
+      - target=x86_64_v3
+  view:
+    default:
+      root: .spack-env/view
+      link: run

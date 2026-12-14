@@ -1,0 +1,294 @@
+# IOBench-MPI optional set: run it after the core campaign (jobs.yaml).
+#
+#   sbatchman launch -f jobs_optional.yaml --dry-run
+#   sbatchman launch -f jobs_optional.yaml -t mpi_partial    # one experiment at a time
+#
+# Each experiment changes one value of the core cell (jobs.yaml) and runs at two points, the second
+# word of its tag naming it for parser.py and plots.json:
+#
+#   tag word   what changes                                   cells
+#   partial    reads: time series (read-ts) and one time      all 6
+#              step (read-slice) instead of the full read
+#   chunks     chunk of 1 MiB (1,1,360,720; tag chunks_1m)    all 6
+#              and 126.6 MiB (8,16,360,720; chunks_127m)
+#              instead of 15.8 MiB
+#   indep      independent instead of collective MPI-IO       NetCDF, single file (2)
+#   weak       a fixed 3.95 GiB per rank instead of a fixed   all 6
+#              31.6 GiB in total
+#   zstd       zstd compression of a compressible dataset     netCDF-4 and Zarr (4); compressed netCDF-4 is
+#              (--data smooth)                                read with independent I/O (see README.md)
+#   span       time chunks of 3 steps, which cross the        netCDF-4, single file (1): a PnetCDF file
+#              boundary between two ranks                     has no chunks, and a Zarr chunk cannot be
+#                                                             written by two ranks
+#   darshan    the core cell under Darshan, 1 repetition at   all 6; not for timing: Darshan adds its own
+#              the first point only                           overhead. Logs go to the job folder
+#
+# Points: FULL (default) 1 x 16 and 4 x 16 on the Lustre scratch; LIMITED (disi) 1 x 8 on /scratch of gpu02
+# and 2 x 4 on /home. 3 repetitions.
+
+# One at a time, so concurrent runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]
+      disi: ["medium"]
+      local: ["local"]
+
+  format: ["netcdf4", "pnetcdf", "zarr"]
+  layout: ["single", "multi"]
+  # The dataset: t_steps time steps of grid (level,lat,lon); with weak = 1, t_steps per rank
+  t_steps:
+    per_cluster:
+      default: [2048]                # 31.6 GiB, as jobs.yaml
+      local: [64]
+  grid:
+    per_cluster:
+      default: ["16,360,720"]
+      local: ["4,90,180"]
+  weak: [0]
+  chunk:
+    per_cluster:
+      default: ["1,16,360,720"]
+      local: ["8,4,90,180"]
+  collective: [1]
+  align: ["aligned"]
+  compress: ["none"]
+  data: ["hash"]
+  slab_mib: [1024]
+  rep: [1, 2, 3]
+  # After the write, the steps that read: the full read (core) or the two partial reads
+  reads:
+    map:
+      full: ["$BENCH --op evict && $BENCH --op read --verify"]
+      partial: ["$BENCH --op evict && $BENCH --op read-ts --verify && $BENCH --op evict && $BENCH --op read-slice --verify"]
+  readset: ["full"]
+  # Inserted between the launcher and the program: Darshan for the darshan experiment
+  profile: [""]
+
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/iobench"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_home: ["$HOME/iobench_data"]
+      disi_scratch: ["/scratch/$USER/iobench_data"]
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      local: ["none"]
+      disi_home: ["none"]
+      disi_scratch: ["none"]
+  stripe_count: ["-1"]
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $BENCH_NPROCS"]
+      disi: ["srun --mpi=pmix -n $BENCH_NPROCS"]
+      local: ["mpirun --oversubscribe -np $BENCH_NPROCS"]
+  env_setup:                         # as in jobs.yaml
+    per_cluster:
+      default: [":"]
+      disi: ["source ../IO500/env_disi.sh && export OMPI_MCA_io=romio321 MPI_IO_HINTS=romio_ds_read=disable"]
+
+  node_pin:
+    per_cluster:
+      default: [""]
+      disi: ["_on_gpu02"]
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --stripe-count {stripe_count} --format {format} --layout {layout} --nprocs $(({nodes} * {ppn}))
+
+command: |
+  BENCH="{launcher} {profile} ./build/mpi_io_bench --format {format} --layout {layout} --path $BENCH_DIR --shape $(( {t_steps} * ({weak} ? {nodes} * {ppn} : 1) )),{grid} --chunk {chunk} --collective {collective} --align {align} --compress {compress} --data {data} --slab-mib {slab_mib}"
+  test -d "$BENCH_DIR" && $BENCH --op write && {reads[readset]}
+
+postprocess: |
+  if [[ -n "$BENCH_DIR" && "${BENCH_DIR##*/}" == iobench_mpi_*_"${SLURM_JOB_ID:-$$}" && -d "$BENCH_DIR" ]]; then rm -rf -- "$BENCH_DIR"; fi
+
+# One write line and at least one verified read; a wrong value stops the job (exit status 1)
+check: "test $(grep -c '^.MPI_IO_BENCH. .*.op.:.write.' $SBATCHMAN_JOB_DIR/stdout.log) -eq 1 && test $(grep -c '^.MPI_IO_BENCH. .*.verified.:true' $SBATCHMAN_JOB_DIR/stdout.log) -ge 1"
+
+# Each experiment appears twice, once per point. DISI: point one is 1 x 8 on /scratch, point many 2 x 4 on
+# /home; other clusters: 1 x 16 and 4 x 16 on their scratch.
+jobs:
+  # ---------------------------------------------------------------- point one: a single node
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+          local: ["local"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [8]
+          local: [4]
+    config_jobs:
+      - tag: "mpi_partial_{format}_{layout}_{fs}_r{rep}"
+        variables: {readset: ["partial"]}
+      - tag: "mpi_chunks_1m_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          chunk:
+            per_cluster:
+              default: ["1,1,360,720"]       # 1.0 MiB
+              local: ["8,1,90,180"]
+      - tag: "mpi_chunks_127m_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          chunk:
+            per_cluster:
+              default: ["8,16,360,720"]      # 126.6 MiB
+              local: ["16,4,90,180"]
+      - tag: "mpi_weak_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          weak: [1]
+          t_steps:
+            per_cluster:
+              default: [256]         # 3.95 GiB per rank
+              local: [16]
+      - tag: "mpi_darshan_{format}_{layout}_{fs}"
+        variables:
+          rep: [1]
+          profile:
+            per_cluster:
+              default: ["env LD_PRELOAD=$(dirname $(command -v darshan-config))/../lib/libdarshan.so DARSHAN_LOG_DIR_PATH=$SBATCHMAN_JOB_DIR"]
+
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+          local: ["local"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [8]
+          local: [4]
+      layout: ["single"]
+    config_jobs:
+      - tag: "mpi_indep_{format}_{layout}_{fs}_r{rep}"
+        variables: {format: ["netcdf4", "pnetcdf"], collective: [0]}
+      - tag: "mpi_span_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          format: ["netcdf4"]
+          align: ["spanning"]
+          chunk:
+            per_cluster:
+              default: ["3,16,360,720"]
+              local: ["3,4,90,180"]
+
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]
+          local: ["local"]
+      nodes: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [8]
+          local: [4]
+      format: ["netcdf4", "zarr"]
+    config_jobs:
+      - tag: "mpi_zstd_{format}_{layout}_{fs}_r{rep}"
+        variables: {compress: ["zstd"], data: ["smooth"]}
+
+  # ---------------------------------------------------------------- point many: several nodes
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [4]
+          disi: [2]
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+          local: [2]
+    config_jobs:
+      - tag: "mpi_partial_{format}_{layout}_{fs}_r{rep}"
+        variables: {readset: ["partial"]}
+      - tag: "mpi_chunks_1m_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          chunk:
+            per_cluster:
+              default: ["1,1,360,720"]       # 1.0 MiB
+              local: ["8,1,90,180"]
+      - tag: "mpi_chunks_127m_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          chunk:
+            per_cluster:
+              default: ["8,16,360,720"]      # 126.6 MiB
+              local: ["16,4,90,180"]
+      - tag: "mpi_weak_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          weak: [1]
+          t_steps:
+            per_cluster:
+              default: [256]
+              local: [16]
+
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [4]
+          disi: [2]
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+          local: [2]
+      layout: ["single"]
+    config_jobs:
+      - tag: "mpi_indep_{format}_{layout}_{fs}_r{rep}"
+        variables: {format: ["netcdf4", "pnetcdf"], collective: [0]}
+      - tag: "mpi_span_{format}_{layout}_{fs}_r{rep}"
+        variables:
+          format: ["netcdf4"]
+          align: ["spanning"]
+          chunk:
+            per_cluster:
+              default: ["3,16,360,720"]
+              local: ["3,4,90,180"]
+
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_home"]
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [4]
+          disi: [2]
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+          local: [2]
+      format: ["netcdf4", "zarr"]
+    config_jobs:
+      - tag: "mpi_zstd_{format}_{layout}_{fs}_r{rep}"
+        variables: {compress: ["zstd"], data: ["smooth"]}

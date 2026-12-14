@@ -1,0 +1,803 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "Score: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Bandwidth (GiB/s)' AS metric, score_bw_gib_s AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Metadata (kIOPS)' AS metric, score_md_kiops AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Score' AS metric, score_total AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "metric",
+          "ppn",
+          "campaign",
+          "nodes",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "ppn",
+          "campaign"
+        ],
+        "xLabel": "Client nodes",
+        "yLabel": "Value, unit in the title",
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"metric\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Bandwidth (GiB/s)' AS metric, score_bw_gib_s AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Metadata (kIOPS)' AS metric, score_md_kiops AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, ppn, nodes, 'Score' AS metric, score_total AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'node_scaling'",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "metric",
+              "ppn",
+              "campaign",
+              "nodes",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "ppn",
+              "campaign"
+            ],
+            "xLabel": "Client nodes",
+            "yLabel": "Value, unit in the title",
+            "legendPosition": "top",
+            "legendTitle": "ranks per node | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"metric\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "metric"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "metric"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Score: ranks per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Bandwidth (GiB/s)' AS metric, score_bw_gib_s AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Metadata (kIOPS)' AS metric, score_md_kiops AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Score' AS metric, score_total AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "metric",
+          "nodes",
+          "campaign",
+          "ppn",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "ppn",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "nodes",
+          "campaign"
+        ],
+        "xLabel": "Ranks per node",
+        "yLabel": "Value, unit in the title",
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"metric\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Bandwidth (GiB/s)' AS metric, score_bw_gib_s AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Metadata (kIOPS)' AS metric, score_md_kiops AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, nodes, ppn, 'Score' AS metric, score_total AS value\nFROM io500\nWHERE valid = 1 AND experiment = 'ppn_sweep'",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "metric",
+              "nodes",
+              "campaign",
+              "ppn",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "ppn",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "nodes",
+              "campaign"
+            ],
+            "xLabel": "Ranks per node",
+            "yLabel": "Value, unit in the title",
+            "legendPosition": "top",
+            "legendTitle": "nodes | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"metric\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "metric"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "metric"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Bandwidth phases: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, ppn, nodes, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'node_scaling' AND \"group\" = 'BW' AND in_score = 1",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "phase",
+          "ppn",
+          "campaign",
+          "nodes",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "ppn",
+          "campaign"
+        ],
+        "xLabel": "Client nodes",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, ppn, nodes, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'node_scaling' AND \"group\" = 'BW' AND in_score = 1",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "phase",
+              "ppn",
+              "campaign",
+              "nodes",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "ppn",
+              "campaign"
+            ],
+            "xLabel": "Client nodes",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "ranks per node | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Bandwidth phases: ranks per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, nodes, ppn, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND \"group\" = 'BW' AND in_score = 1",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "phase",
+          "nodes",
+          "campaign",
+          "ppn",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "ppn",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "nodes",
+          "campaign"
+        ],
+        "xLabel": "Ranks per node",
+        "yLabel": "GiB/s",
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, nodes, ppn, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND \"group\" = 'BW' AND in_score = 1",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "phase",
+              "nodes",
+              "campaign",
+              "ppn",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "ppn",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "nodes",
+              "campaign"
+            ],
+            "xLabel": "Ranks per node",
+            "yLabel": "GiB/s",
+            "legendPosition": "top",
+            "legendTitle": "nodes | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Metadata phases: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, ppn, nodes, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'node_scaling' AND \"group\" = 'MD' AND in_score = 1",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "phase",
+          "ppn",
+          "campaign",
+          "nodes",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "ppn",
+          "campaign"
+        ],
+        "xLabel": "Client nodes",
+        "yLabel": "kIOPS",
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, ppn, nodes, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'node_scaling' AND \"group\" = 'MD' AND in_score = 1",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "phase",
+              "ppn",
+              "campaign",
+              "nodes",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "ppn",
+              "campaign"
+            ],
+            "xLabel": "Client nodes",
+            "yLabel": "kIOPS",
+            "legendPosition": "top",
+            "legendTitle": "ranks per node | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"ppn\", \"campaign\", \"nodes\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "ranks per node | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Metadata phases: ranks per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, nodes, ppn, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND \"group\" = 'MD' AND in_score = 1",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "phase",
+          "nodes",
+          "campaign",
+          "ppn",
+          "value",
+          "n_reps",
+          "value_err_low",
+          "value_err_high"
+        ],
+        "chartTitle": "",
+        "x": "ppn",
+        "y": [
+          "value"
+        ],
+        "group": [
+          "nodes",
+          "campaign"
+        ],
+        "xLabel": "Ranks per node",
+        "yLabel": "kIOPS",
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "errorYLow": "value_err_low",
+        "errorYHigh": "value_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, phase, fs, nodes, ppn, value\nFROM io500_phases\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND \"group\" = 'MD' AND in_score = 1",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "phase",
+              "nodes",
+              "campaign",
+              "ppn",
+              "value",
+              "n_reps",
+              "value_err_low",
+              "value_err_high"
+            ],
+            "chartTitle": "",
+            "x": "ppn",
+            "y": [
+              "value"
+            ],
+            "group": [
+              "nodes",
+              "campaign"
+            ],
+            "xLabel": "Ranks per node",
+            "yLabel": "kIOPS",
+            "legendPosition": "top",
+            "legendTitle": "nodes | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"phase\", \"nodes\", \"campaign\", \"ppn\"], value=\"value\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "errorYLow": "value_err_low",
+            "errorYHigh": "value_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 4,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "nodes | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Per-rank write throughput",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, phase, experiment, fs, nodes, ppn, rank, value AS mib_s\nFROM io500_ranks\nWHERE valid = 1 AND experiment IN ('node_scaling', 'ppn_sweep')\n  AND phase IN ('ior-easy-write', 'ior-hard-write')",
+        "plotType": "scatter",
+        "columns": [
+          "system",
+          "campaign",
+          "job_key",
+          "queued_at",
+          "phase",
+          "experiment",
+          "fs",
+          "nodes",
+          "ppn",
+          "rank",
+          "mib_s"
+        ],
+        "chartTitle": "",
+        "x": "rank",
+        "y": [
+          "mib_s"
+        ],
+        "group": [
+          "experiment",
+          "nodes",
+          "ppn"
+        ],
+        "xLabel": "MPI rank",
+        "yLabel": "MiB/s",
+        "legendPosition": "top",
+        "legendTitle": "experiment | nodes | ranks per node",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n",
+        "errorStyle": "bars"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, phase, experiment, fs, nodes, ppn, rank, value AS mib_s\nFROM io500_ranks\nWHERE valid = 1 AND experiment IN ('node_scaling', 'ppn_sweep')\n  AND phase IN ('ior-easy-write', 'ior-hard-write')",
+            "plotType": "scatter",
+            "columns": [
+              "system",
+              "campaign",
+              "job_key",
+              "queued_at",
+              "phase",
+              "experiment",
+              "fs",
+              "nodes",
+              "ppn",
+              "rank",
+              "mib_s"
+            ],
+            "chartTitle": "",
+            "x": "rank",
+            "y": [
+              "mib_s"
+            ],
+            "group": [
+              "experiment",
+              "nodes",
+              "ppn"
+            ],
+            "xLabel": "MPI rank",
+            "yLabel": "MiB/s",
+            "legendPosition": "top",
+            "legendTitle": "experiment | nodes | ranks per node",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n",
+            "errorStyle": "bars"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "phase"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "experiment | nodes | ranks per node",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    }
+  ],
+  "style": {
+    "width_in": 0,
+    "height_in": 0,
+    "label_size": 12,
+    "tick_size": 11,
+    "legend_size": 10,
+    "title_size": 11,
+    "line_width": 2,
+    "marker_size": 7
+  }
+}

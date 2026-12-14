@@ -1,0 +1,1194 @@
+{
+  "version": 3,
+  "activeTabIndex": 0,
+  "tabs": [
+    {
+      "version": 3,
+      "label": "End-to-end rate: workers per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "format",
+          "layout",
+          "campaign",
+          "workers",
+          "bandwidth_e2e_gib_s",
+          "n_reps",
+          "bandwidth_e2e_gib_s_err_low",
+          "bandwidth_e2e_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "workers",
+        "y": [
+          "bandwidth_e2e_gib_s"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Workers on one node",
+        "yLabel": "End-to-end rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "bandwidth_e2e_gib_s_err_low",
+        "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "format",
+              "layout",
+              "campaign",
+              "workers",
+              "bandwidth_e2e_gib_s",
+              "n_reps",
+              "bandwidth_e2e_gib_s_err_low",
+              "bandwidth_e2e_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "workers",
+            "y": [
+              "bandwidth_e2e_gib_s"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Workers on one node",
+            "yLabel": "End-to-end rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "bandwidth_e2e_gib_s_err_low",
+            "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "End-to-end rate: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, nodes, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op IN ('write', 'read')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "format",
+          "layout",
+          "campaign",
+          "nodes",
+          "bandwidth_e2e_gib_s",
+          "n_reps",
+          "bandwidth_e2e_gib_s_err_low",
+          "bandwidth_e2e_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "bandwidth_e2e_gib_s"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Nodes",
+        "yLabel": "End-to-end rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "bandwidth_e2e_gib_s_err_low",
+        "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, nodes, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op IN ('write', 'read')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "format",
+              "layout",
+              "campaign",
+              "nodes",
+              "bandwidth_e2e_gib_s",
+              "n_reps",
+              "bandwidth_e2e_gib_s_err_low",
+              "bandwidth_e2e_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "bandwidth_e2e_gib_s"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Nodes",
+            "yLabel": "End-to-end rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "bandwidth_e2e_gib_s_err_low",
+            "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "I/O-phase rate (diagnostic): workers per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, bandwidth_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "format",
+          "layout",
+          "campaign",
+          "workers",
+          "bandwidth_gib_s",
+          "n_reps",
+          "bandwidth_gib_s_err_low",
+          "bandwidth_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "workers",
+        "y": [
+          "bandwidth_gib_s"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Workers on one node",
+        "yLabel": "I/O-phase rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"bandwidth_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "bandwidth_gib_s_err_low",
+        "errorYHigh": "bandwidth_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, bandwidth_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "format",
+              "layout",
+              "campaign",
+              "workers",
+              "bandwidth_gib_s",
+              "n_reps",
+              "bandwidth_gib_s_err_low",
+              "bandwidth_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "workers",
+            "y": [
+              "bandwidth_gib_s"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Workers on one node",
+            "yLabel": "I/O-phase rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"bandwidth_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "bandwidth_gib_s_err_low",
+            "errorYHigh": "bandwidth_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Write time per step: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '1 build the graph' AS step, t_graph AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '2 write, busiest worker' AS step, t_io_max AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '3 compute, wall time' AS step, t_compute AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '4 close and sync' AS step, t_sync AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '5 scheduling only' AS step, t_sched AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "step",
+          "format",
+          "layout",
+          "campaign",
+          "nodes",
+          "seconds",
+          "n_reps",
+          "seconds_err_low",
+          "seconds_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "seconds"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Nodes",
+        "yLabel": "Seconds",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"step\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"seconds\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "seconds_err_low",
+        "errorYHigh": "seconds_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '1 build the graph' AS step, t_graph AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '2 write, busiest worker' AS step, t_io_max AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '3 compute, wall time' AS step, t_compute AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '4 close and sync' AS step, t_sync AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'\nUNION ALL\nSELECT system, campaign, job_key, queued_at, fs, format, layout, nodes, '5 scheduling only' AS step, t_sched AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op = 'write'",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "step",
+              "format",
+              "layout",
+              "campaign",
+              "nodes",
+              "seconds",
+              "n_reps",
+              "seconds_err_low",
+              "seconds_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "seconds"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Nodes",
+            "yLabel": "Seconds",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"step\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"seconds\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "seconds_err_low",
+            "errorYHigh": "seconds_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "step"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "step"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Imbalance: node scaling",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, nodes, imbalance\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op IN ('write', 'read')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "format",
+          "layout",
+          "campaign",
+          "nodes",
+          "imbalance",
+          "n_reps",
+          "imbalance_err_low",
+          "imbalance_err_high"
+        ],
+        "chartTitle": "",
+        "x": "nodes",
+        "y": [
+          "imbalance"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Nodes",
+        "yLabel": "Busiest worker / median worker",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"imbalance\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "imbalance_err_low",
+        "errorYHigh": "imbalance_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, nodes, imbalance\nFROM dask_io\nWHERE valid = 1 AND experiment = 'node_scaling' AND op IN ('write', 'read')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "format",
+              "layout",
+              "campaign",
+              "nodes",
+              "imbalance",
+              "n_reps",
+              "imbalance_err_low",
+              "imbalance_err_high"
+            ],
+            "chartTitle": "",
+            "x": "nodes",
+            "y": [
+              "imbalance"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Nodes",
+            "yLabel": "Busiest worker / median worker",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"nodes\"], value=\"imbalance\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "imbalance_err_low",
+            "errorYHigh": "imbalance_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Dask overhead: workers per node",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, overhead_share\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+        "plotType": "line",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "format",
+          "layout",
+          "campaign",
+          "workers",
+          "overhead_share",
+          "n_reps",
+          "overhead_share_err_low",
+          "overhead_share_err_high"
+        ],
+        "chartTitle": "",
+        "x": "workers",
+        "y": [
+          "overhead_share"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Workers on one node",
+        "yLabel": "Scheduling-only time / compute time",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"overhead_share\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "log2",
+        "xTickFmt": ".0f",
+        "dashBy": "layout",
+        "errorYLow": "overhead_share_err_low",
+        "errorYHigh": "overhead_share_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, format, layout, workers, overhead_share\nFROM dask_io\nWHERE valid = 1 AND experiment = 'ppn_sweep' AND op IN ('write', 'read')",
+            "plotType": "line",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "format",
+              "layout",
+              "campaign",
+              "workers",
+              "overhead_share",
+              "n_reps",
+              "overhead_share_err_low",
+              "overhead_share_err_high"
+            ],
+            "chartTitle": "",
+            "x": "workers",
+            "y": [
+              "overhead_share"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Workers on one node",
+            "yLabel": "Scheduling-only time / compute time",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"format\", \"layout\", \"campaign\", \"workers\"], value=\"overhead_share\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "log2",
+            "xTickFmt": ".0f",
+            "dashBy": "layout",
+            "errorYLow": "overhead_share_err_low",
+            "errorYHigh": "overhead_share_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Optional set: write, end-to-end rate",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, experiment, format, layout, workers, chunk || ' ' || compress || ' ' || data AS variant, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment IN ('chunk_size', 'independent', 'weak_scaling', 'compression', 'spanning') AND op = 'write'",
+        "plotType": "bar",
+        "columns": [
+          "system",
+          "fs",
+          "experiment",
+          "format",
+          "layout",
+          "workers",
+          "campaign",
+          "variant",
+          "bandwidth_e2e_gib_s",
+          "n_reps",
+          "bandwidth_e2e_gib_s_err_low",
+          "bandwidth_e2e_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "variant",
+        "y": [
+          "bandwidth_e2e_gib_s"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "workers",
+          "campaign"
+        ],
+        "xLabel": "What the experiment changes",
+        "yLabel": "End-to-end rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | workers | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"experiment\", \"format\", \"layout\", \"workers\", \"campaign\", \"variant\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "category",
+        "errorYLow": "bandwidth_e2e_gib_s_err_low",
+        "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, experiment, format, layout, workers, chunk || ' ' || compress || ' ' || data AS variant, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment IN ('chunk_size', 'independent', 'weak_scaling', 'compression', 'spanning') AND op = 'write'",
+            "plotType": "bar",
+            "columns": [
+              "system",
+              "fs",
+              "experiment",
+              "format",
+              "layout",
+              "workers",
+              "campaign",
+              "variant",
+              "bandwidth_e2e_gib_s",
+              "n_reps",
+              "bandwidth_e2e_gib_s_err_low",
+              "bandwidth_e2e_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "variant",
+            "y": [
+              "bandwidth_e2e_gib_s"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "workers",
+              "campaign"
+            ],
+            "xLabel": "What the experiment changes",
+            "yLabel": "End-to-end rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | workers | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"experiment\", \"format\", \"layout\", \"workers\", \"campaign\", \"variant\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "category",
+            "errorYLow": "bandwidth_e2e_gib_s_err_low",
+            "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "experiment"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "experiment"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | workers | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Optional set: read, end-to-end rate",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, experiment, format, layout, workers, chunk || ' ' || compress || ' ' || data AS variant, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment IN ('chunk_size', 'independent', 'weak_scaling', 'compression', 'spanning') AND op = 'read'",
+        "plotType": "bar",
+        "columns": [
+          "system",
+          "fs",
+          "experiment",
+          "format",
+          "layout",
+          "workers",
+          "campaign",
+          "variant",
+          "bandwidth_e2e_gib_s",
+          "n_reps",
+          "bandwidth_e2e_gib_s_err_low",
+          "bandwidth_e2e_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "variant",
+        "y": [
+          "bandwidth_e2e_gib_s"
+        ],
+        "group": [
+          "format",
+          "layout",
+          "workers",
+          "campaign"
+        ],
+        "xLabel": "What the experiment changes",
+        "yLabel": "End-to-end rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "format | layout | workers | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"experiment\", \"format\", \"layout\", \"workers\", \"campaign\", \"variant\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "category",
+        "errorYLow": "bandwidth_e2e_gib_s_err_low",
+        "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, experiment, format, layout, workers, chunk || ' ' || compress || ' ' || data AS variant, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE valid = 1 AND experiment IN ('chunk_size', 'independent', 'weak_scaling', 'compression', 'spanning') AND op = 'read'",
+            "plotType": "bar",
+            "columns": [
+              "system",
+              "fs",
+              "experiment",
+              "format",
+              "layout",
+              "workers",
+              "campaign",
+              "variant",
+              "bandwidth_e2e_gib_s",
+              "n_reps",
+              "bandwidth_e2e_gib_s_err_low",
+              "bandwidth_e2e_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "variant",
+            "y": [
+              "bandwidth_e2e_gib_s"
+            ],
+            "group": [
+              "format",
+              "layout",
+              "workers",
+              "campaign"
+            ],
+            "xLabel": "What the experiment changes",
+            "yLabel": "End-to-end rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "format | layout | workers | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"experiment\", \"format\", \"layout\", \"workers\", \"campaign\", \"variant\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "category",
+            "errorYLow": "bandwidth_e2e_gib_s_err_low",
+            "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "experiment"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "experiment"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 3,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "format | layout | workers | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Optional set: partial reads",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, fs, op, format, layout, workers, t_compute AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'partial_reads' AND op IN ('read-ts', 'read-slice')",
+        "plotType": "bar",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "layout",
+          "workers",
+          "campaign",
+          "format",
+          "seconds",
+          "n_reps",
+          "seconds_err_low",
+          "seconds_err_high"
+        ],
+        "chartTitle": "",
+        "x": "format",
+        "y": [
+          "seconds"
+        ],
+        "group": [
+          "layout",
+          "workers",
+          "campaign"
+        ],
+        "xLabel": "Format",
+        "yLabel": "Seconds, wall time",
+        "legendPosition": "top",
+        "legendTitle": "layout | workers | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"layout\", \"workers\", \"campaign\", \"format\"], value=\"seconds\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "category",
+        "errorYLow": "seconds_err_low",
+        "errorYHigh": "seconds_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, fs, op, format, layout, workers, t_compute AS seconds\nFROM dask_io\nWHERE valid = 1 AND experiment = 'partial_reads' AND op IN ('read-ts', 'read-slice')",
+            "plotType": "bar",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "layout",
+              "workers",
+              "campaign",
+              "format",
+              "seconds",
+              "n_reps",
+              "seconds_err_low",
+              "seconds_err_high"
+            ],
+            "chartTitle": "",
+            "x": "format",
+            "y": [
+              "seconds"
+            ],
+            "group": [
+              "layout",
+              "workers",
+              "campaign"
+            ],
+            "xLabel": "Format",
+            "yLabel": "Seconds, wall time",
+            "legendPosition": "top",
+            "legendTitle": "layout | workers | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"layout\", \"workers\", \"campaign\", \"format\"], value=\"seconds\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "category",
+            "errorYLow": "seconds_err_low",
+            "errorYHigh": "seconds_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "layout | workers | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    },
+    {
+      "version": 3,
+      "label": "Smoke test: end-to-end rate",
+      "mode": "facet",
+      "rendererBackend": "matplotlib",
+      "single": {
+        "database": "data",
+        "sql": "SELECT system, campaign, job_key, queued_at, op, fs, layout, format, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE experiment = 'smoke' AND op IN ('write', 'read')",
+        "plotType": "bar",
+        "columns": [
+          "system",
+          "fs",
+          "op",
+          "layout",
+          "campaign",
+          "format",
+          "bandwidth_e2e_gib_s",
+          "n_reps",
+          "bandwidth_e2e_gib_s_err_low",
+          "bandwidth_e2e_gib_s_err_high"
+        ],
+        "chartTitle": "",
+        "x": "format",
+        "y": [
+          "bandwidth_e2e_gib_s"
+        ],
+        "group": [
+          "layout",
+          "campaign"
+        ],
+        "xLabel": "Format",
+        "yLabel": "End-to-end rate (GiB/s)",
+        "legendPosition": "top",
+        "legendTitle": "layout | campaign",
+        "legendColumns": 4,
+        "showLegend": true,
+        "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"layout\", \"campaign\", \"format\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+        "errorStyle": "bars",
+        "xScale": "category",
+        "errorYLow": "bandwidth_e2e_gib_s_err_low",
+        "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+      },
+      "grid": {
+        "rows": 1,
+        "cols": 1,
+        "activePanelIndex": 0,
+        "panels": [
+          {
+            "database": "data",
+            "sql": "SELECT system, campaign, job_key, queued_at, op, fs, layout, format, bandwidth_e2e_gib_s\nFROM dask_io\nWHERE experiment = 'smoke' AND op IN ('write', 'read')",
+            "plotType": "bar",
+            "columns": [
+              "system",
+              "fs",
+              "op",
+              "layout",
+              "campaign",
+              "format",
+              "bandwidth_e2e_gib_s",
+              "n_reps",
+              "bandwidth_e2e_gib_s_err_low",
+              "bandwidth_e2e_gib_s_err_high"
+            ],
+            "chartTitle": "",
+            "x": "format",
+            "y": [
+              "bandwidth_e2e_gib_s"
+            ],
+            "group": [
+              "layout",
+              "campaign"
+            ],
+            "xLabel": "Format",
+            "yLabel": "End-to-end rate (GiB/s)",
+            "legendPosition": "top",
+            "legendTitle": "layout | campaign",
+            "legendColumns": 4,
+            "showLegend": true,
+            "transformScript": "# Keep the latest run of each job: a job that ran again with the same commands replaces its earlier run\ndf = df[df[\"queued_at\"] == df.groupby([\"system\", \"job_key\"])[\"queued_at\"].transform(\"max\")]\n# One point per line and x value: the median over the repetitions, bars from the minimum to the maximum\ndf = agg.summarize(df, group=[\"system\", \"fs\", \"op\", \"layout\", \"campaign\", \"format\"], value=\"bandwidth_e2e_gib_s\", center=\"median\", err=\"minmax\")\n",
+            "errorStyle": "bars",
+            "xScale": "category",
+            "errorYLow": "bandwidth_e2e_gib_s_err_low",
+            "errorYHigh": "bandwidth_e2e_gib_s_err_high"
+          }
+        ],
+        "groupBy": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetGroupCols": [
+          "system",
+          "fs",
+          "op"
+        ],
+        "facetAxis": "cols",
+        "facetCount": 2,
+        "facetLabelFormat": "{value}",
+        "shareX": false,
+        "shareY": false,
+        "shareLegend": true,
+        "xgap": 0.3,
+        "ygap": 0.6,
+        "legendPosition": "top",
+        "legendTitle": "layout | campaign",
+        "showLegend": true,
+        "panelLabels": false,
+        "subplotWidth": 4,
+        "subplotHeight": 3.3
+      }
+    }
+  ],
+  "style": {
+    "width_in": 0,
+    "height_in": 0,
+    "label_size": 12,
+    "tick_size": 11,
+    "legend_size": 10,
+    "title_size": 11,
+    "line_width": 2,
+    "marker_size": 7
+  }
+}

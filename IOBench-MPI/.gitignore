@@ -1,0 +1,8 @@
+# The benchmark binary and the zarrs library built by compile.sh
+build/
+zarrs_ffi/
+# SbatchMan project state, parsed outputs, leftover data
+SbatchMan/
+results/
+datafiles/
+__pycache__/

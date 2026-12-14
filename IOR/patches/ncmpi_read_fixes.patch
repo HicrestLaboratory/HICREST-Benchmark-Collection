@@ -1,0 +1,33 @@
+Fixes two bugs in the PnetCDF backend of IOR (src/aiori-NCMPI.c) at the commit that IO500 io500-sc26_v4
+pins. compile.sh applies this patch. It changes nothing for the other IOR backends.
+
+1. With -R and more than one repetition (-i), independent mode crashed in the second repetition with
+   "Operation not allowed in collective data mode". A toggle meant for an older read check, which passed
+   through this function twice, skipped ncmpi_begin_indep_data on every second check.
+
+2. Read reordering (-C) had no effect: the record was chosen from the real rank, not the rank whose data
+   this process should read. Each rank read its own data on more than one node, and -R flagged every transfer.
+
+diff --git a/src/aiori-NCMPI.c b/src/aiori-NCMPI.c
+index 70bed16..6765db4 100755
+--- a/src/aiori-NCMPI.c
++++ b/src/aiori-NCMPI.c
+@@ -245,8 +245,7 @@ static IOR_offset_t NCMPI_Xfer(int access, aiori_fd_t *fd, IOR_size_t * buffer,
+                 }
+         }
+ 
+-        if (o->startDataSet == TRUE &&
+-            (access != READCHECK || o->firstReadCheck == TRUE)) {
++        if (o->startDataSet == TRUE) {
+                 if (access == WRITE) {
+                         int numTransfers = hints->blockSize / hints->transferSize;
+ 
+@@ -302,7 +301,7 @@ static IOR_offset_t NCMPI_Xfer(int access, aiori_fd_t *fd, IOR_size_t * buffer,
+         bufSize[1] = 1;
+         bufSize[2] = transferSize;
+ 
+-        offsets[0] = segmentNum * hints->numTasks + rank;
++        offsets[0] = segmentNum * hints->numTasks + (rank + rankOffset) % hints->numTasks;
+         offsets[1] = transferNum;
+         offsets[2] = 0;
+ 

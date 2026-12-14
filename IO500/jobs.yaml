@@ -1,0 +1,167 @@
+# IO500 measurement campaign.
+#
+#   sbatchman launch -f jobs.yaml --dry-run      # inspect what will be submitted
+#   sbatchman launch -f jobs.yaml
+#
+# Experiments:
+#   1. client-node scaling at fixed ranks per node
+#   2. ranks-per-node sweep at a fixed node count
+#
+# Every value that depends on the cluster is a `per_cluster` variable in this file. The cluster is
+# chosen with `sbatchman set-cluster-name <name>`, so no script has to be edited to change cluster.
+#
+# ---------------------------------------------------------------------------------------------------
+# FULL configuration: the `default` values. They apply to leonardo and to any cluster without its
+# own value, and follow the IO500 submission rules, version 2.0 (https://io500.org/rules/submission):
+#
+#   Rule                                  Where it is met
+#   1   latest IO500 release              compile.sh pins the release tag; rebuild when a new list opens
+#   2   read from another client          IO500 shifts each read to another node when nodes >= 2
+#   3   no source changes                 compile.sh builds the unmodified tag
+#   4   stonewall of 300 s                `stonewall: [300]`
+#   5   no pre-created output files       setup_run.sh creates the 4 phase directories only
+#   6   one uninterrupted run             one Slurm job per run; `time` in configs.yaml must cover it
+#   8   data persistent at close          IO500 defaults, not changed here
+#   9   no compression or deduplication   none is enabled here; check the file system's own settings
+#   14  at least 10 client nodes          `nodes` includes 10, the only point that can enter a list
+#   15  tuning on the 4 phase directories `fs_tuning`, applied by setup_run.sh
+#
+#   No data limits (`fs_caps` is empty), so every write phase runs until the stonewall. The data
+#   written grows with bandwidth (20 GB/s x 300 s = 6 TB for ior-easy alone): check the budget first.
+#   A list entry also needs the system description asked for by the IO500 submission page.
+#
+# ---------------------------------------------------------------------------------------------------
+# LIMITED configuration: the `disi` values. They fit the DISI cluster, and their runs are valid under
+# rule 4 but NOT eligible for a list (rule 14):
+#
+#   Limit of DISI                              Setting here
+#   3 nodes; 8 CPUs per job without a GPU      nodes 1 and 2 with 4 ranks; sweep of 1 to 8 ranks on 1 node
+#   /home is the only shared file system       node scaling on /home; it is NFS, so `fs_tuning: nfs`
+#     and has a 300 GB quota                   gives ior-hard direct I/O, and `fs_caps` limits the data
+#   /scratch is local to each node             the 1-node sweep uses it, pinned to gpu02
+#     and shared with other users              `fs_caps` limits the data to about 2 TiB per run
+#   no working mpirun, modules crash           `launcher` is srun --mpi=pmix; `env_setup` sources env_disi.sh
+#   2-hour partition                           a run on /home takes 1 to 1.5 hours and fits
+# ---------------------------------------------------------------------------------------------------
+
+# Run the jobs one at a time so concurrent IO500 runs do not interfere with each other
+sequential: true
+
+variables:
+  # No default: every cluster names its own partition
+  partition:
+    per_cluster:
+      leonardo: ["boost_usr_prod"]   # AI (GPU) client nodes; add "dcgp_usr_prod" to compare CPU nodes
+      disi: ["medium"]
+      local: ["local"]
+
+  # File system under test (the variable `fs`) is set per experiment, under `jobs` below.
+  # It must be shared by all client nodes of a run (rules 2 and 6).
+  datadir_root:
+    map:
+      scratch: ["$SCRATCH/io500"]
+      fast: ["$FAST/io500"]
+      local: ["$SBATCHMAN_WD/datafiles"]
+      disi_home: ["$HOME/io500_datafiles"]              # NFSv3, shared, 300 GB quota
+      disi_scratch: ["/scratch/$USER/io500_datafiles"]  # xfs, local to each node
+  # Tuning of the 4 phase directories (rule 15), applied by setup_run.sh: none | lustre | nfs
+  fs_tuning:
+    map:
+      scratch: ["lustre"]
+      fast: ["lustre"]
+      local: ["none"]
+      disi_home: ["nfs"]
+      disi_scratch: ["none"]
+
+  # Data limits. FULL: none. LIMITED: a run must not fill the file system or the time limit: /home
+  # has a 300 GB quota, and /scratch is shared with other users. Too low a limit ends a write phase
+  # before the stonewall and flags the run [INVALID]; on /home, 170 GiB lasts 300 s up to 0.56 GiB/s.
+  fs_caps:
+    map:
+      scratch: [""]
+      fast: [""]
+      local: [""]
+      disi_home: ["--ior-easy-total-gib 170 --ior-hard-total-gib 110"]
+      # Fastest rates measured on gpu02, where the sweep runs: ior-easy 4.7 GiB/s and mdtest-easy 244 kIOPS
+      # (8 ranks), ior-hard 0.95 GiB/s (1 rank, against 0.53 with 8), mdtest-hard 38 kIOPS (2 ranks). Each
+      # value lasts at least 300 s at those rates, with a margin; the stonewall, not the limit, sets how
+      # much gets written. A run holds about 2 TiB of /scratch at most, so check the free space first.
+      disi_scratch: ["--ior-easy-total-gib 1600 --ior-hard-total-gib 400 --md-easy-total 100000000 --md-hard-total 15000000"]
+
+  # How the MPI ranks start. $IO500_NPROCS (nodes x ppn) is exported by setup_run.sh.
+  launcher:
+    per_cluster:
+      default: ["mpirun -np $IO500_NPROCS"]
+      disi: ["srun --mpi=pmix -n $IO500_NPROCS"]   # LIMITED: the Spack Open MPI has no working mpirun
+      local: ["mpirun --oversubscribe -np $IO500_NPROCS"]
+
+  # Shell setup of each job. FULL: nothing, the software comes from `modules` in configs.yaml.
+  env_setup:
+    per_cluster:
+      default: [":"]
+      disi: ["source ./env_disi.sh"]               # LIMITED: the stack comes from Spack, not modules
+
+  mode: ["standard"]                 # the scored IO500 phases; "extended" adds unscored ones
+  stonewall: [300]                   # rule 4: anything else is flagged [INVALID]
+  rep: [1, 2, 3]                     # part of the tag: SbatchMan skips identical jobs
+
+preprocess: |
+  {env_setup}
+  source ./setup_run.sh --datadir-root {datadir_root[fs]} --fs-tuning {fs_tuning[fs]} --nprocs $(({nodes} * {ppn})) --stonewall {stonewall} {fs_caps[fs]}
+
+command: '{launcher} ./io500/io500 "$IO500_INI" --mode={mode}'
+
+postprocess: |
+  if [[ -n "$IO500_DATADIR" && "$IO500_DATADIR" == *io500_* && -d "$IO500_DATADIR" ]]; then rm -rf -- "$IO500_DATADIR"; fi
+
+check: "grep -q '^.SCORE ' $IO500_RESDIR/result_summary.txt"
+
+# The second word of each tag names the experiment for parser.py and plots.json: nodes = node_scaling,
+# ppn = ppn_sweep (and smoke, char in other files). Keep it when adding an experiment or a cluster.
+# `nodes` is the number of client nodes, `ppn` the MPI ranks per node; together they pick the config.
+jobs:
+  # 1. Node scaling
+  - config: "{partition}__{nodes}n_{ppn}ppn"
+    variables:
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]      # add "fast" to compare the flash tier
+          disi: ["disi_home"]        # LIMITED: the only file system shared by all nodes
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [1, 2, 4, 8, 10, 16]   # FULL: the 10-node point is the one a list accepts (rule 14)
+          disi: [1, 2]                    # LIMITED: nodes x ppn <= 8
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [16]
+          disi: [4]
+          local: [4]
+    config_jobs:
+      - tag: "io500_nodes_{fs}_{mode}_r{rep}"
+
+  # 2. Ranks-per-node sweep
+  - config: "{partition}__{nodes}n_{ppn}ppn{node_pin}"
+    variables:
+      node_pin:                      # LIMITED: /scratch is local to each node, so the sweep stays on one
+        per_cluster:
+          default: [""]
+          disi: ["_on_gpu02"]
+      fs:
+        per_cluster:
+          leonardo: ["scratch"]
+          disi: ["disi_scratch"]     # LIMITED: node-local, which is enough for 1 node
+          local: ["local"]
+      nodes:
+        per_cluster:
+          default: [4]
+          disi: [1]
+          local: [1]
+      ppn:
+        per_cluster:
+          default: [4, 16, 32]
+          disi: [1, 2, 4, 8]         # LIMITED: at most 8 CPUs per job
+          local: [1, 2]
+    config_jobs:
+      - tag: "io500_ppn_{fs}_{mode}_r{rep}"
