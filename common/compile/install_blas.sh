@@ -144,7 +144,7 @@ case "${ARCH}" in
     sg2042)
         # Adjust these paths if the SG2042 toolchain has a different layout.
         OPENBLAS_TARGET="RISCV64_GENERIC"
-        BLIS_TARGET="auto"
+        BLIS_TARGET="generic" # auto fails
 
         CC="${HOME}/software_env/llvm-EPI/riscv64/rvv071/bin/clang"
         CXX="${HOME}/software_env/llvm-EPI/riscv64/rvv071/bin/clang++"
@@ -545,12 +545,12 @@ if [[ "${SKIP_BLIS}" -ne 1 ]]; then
 
     BLIS_CONFIG_OPTS=(
         "--prefix=${BLIS_PREFIX}"
+        "--enable-threading=openmp"
+        "--enable-cblas"
         "CXX=${CXX}"
         "CC=${CC}"
         "CFLAGS=\"${CFLAGS}\""
         "LDFLAGS=\"${LDFLAGS}\""
-        "--enable-multithreading=openmp"
-        "--enable-cblas"
     )
 
     echo "${BLIS_CONFIG_OPTS[@]} ${BLIS_TARGET}"

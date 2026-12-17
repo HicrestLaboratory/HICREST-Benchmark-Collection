@@ -94,9 +94,20 @@ include_flags_from_path() {
 
 c_include_flags="$(include_flags_from_path "${C_INCLUDE_PATH:-}")"
 cxx_include_flags="$(include_flags_from_path "${CPLUS_INCLUDE_PATH:-}")"
-[[ -n "$c_include_flags" ]] && cmake_args+=("-DCMAKE_C_FLAGS=${c_include_flags# }")
+[[ -n "$c_include_flags" ]] && cmake_args+=("-DCMAKE_C_FLAGS=${c_include_flags# } -menable-experimental-extensions")
 all_cxx_include_flags="${c_include_flags}${cxx_include_flags}"
-[[ -n "$all_cxx_include_flags" ]] && cmake_args+=("-DCMAKE_CXX_FLAGS=${all_cxx_include_flags# }")
+[[ -n "$all_cxx_include_flags" ]] && cmake_args+=("-DCMAKE_CXX_FLAGS=${all_cxx_include_flags# } -menable-experimental-extensions")
+
+if [[ "${SBATCHMAN_CLUSTER_NAME:-}" == "mc-SG2042" ]]; then # LLAMA-CPP only targets RVV1.0
+    cmake_args+=(
+        "-DGGML_NATIVE=OFF"
+        "-DGGML_RVV=OFF"
+        "-DGGML_RV_ZFH=OFF"
+        "-DGGML_RV_ZVFH=OFF"
+        "-DGGML_RV_ZICBOP=OFF"
+        "-DGGML_RV_ZIHINTPAUSE=OFF"
+    )
+fi
 echo $c_include_flags
 echo $cxx_include_flags
 
