@@ -1,0 +1,42 @@
+sequential: true
+
+variables:
+  upstream_ref: ["3.0.1"]
+  compiler: ["clang_epi_rvv1"]
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang"]
+
+preprocess: |
+  set -euo pipefail
+  SOURCE_DIR="graph500-upstream"
+  REPO_ROOT="$(pwd)/.."
+  COMPILER="{compiler_path}"
+
+  command -v mpicc
+  ompi_info --version | grep -q "5.0.6"
+  test -x "${COMPILER}"
+
+  if [[ ! -e "${SOURCE_DIR}/.git" ]]; then
+    git -C "${REPO_ROOT}" submodule update --init Graph500/graph500-upstream
+  fi
+  test -e "${SOURCE_DIR}/.git"
+  git -C "${SOURCE_DIR}" describe --tags --exact-match | grep -Fx "{upstream_ref}"
+
+  GCC_INSTALL_DIR="$(dirname "$(gcc -print-file-name=crtbeginS.o)")"
+  export OMPI_CC="${COMPILER}"
+  export MPICC="mpicc"
+  export CFLAGS="-Drestrict=__restrict__ -O3 -fcommon -DGRAPH_GENERATOR_MPI -DREUSE_CSR_FOR_VALIDATION -I../aml -march=rv64gc -mepi -fno-slp-vectorize -mllvm -combiner-store-merging=0 -mllvm -vectorizer-use-vp-strided-load-store -mllvm -enable-mem-access-versioning=0 -mllvm -disable-loop-idiom-memcpy -mllvm -disable-loop-idiom-memset --gcc-install-dir=${GCC_INSTALL_DIR} -B${GCC_INSTALL_DIR}"
+  export LDFLAGS="-lpthread --gcc-install-dir=${GCC_INSTALL_DIR} -B${GCC_INSTALL_DIR} -L${GCC_INSTALL_DIR}"
+  mkdir -p bin/upstream
+  make -C "${SOURCE_DIR}/src" clean
+
+command: 'make -C graph500-upstream/src MPICC="$MPICC" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" graph500_reference_bfs'
+
+postprocess: 'cp graph500-upstream/src/graph500_reference_bfs bin/upstream/graph500_reference_bfs_{compiler}'
+
+check: '[[ -x "bin/upstream/graph500_reference_bfs_{compiler}" ]]'
+
+jobs:
+  - config: "compile_upstream"
+    config_jobs:
+      - tag: "compile_graph500_upstream_{upstream_ref}_{compiler}"
+        category: "compile"

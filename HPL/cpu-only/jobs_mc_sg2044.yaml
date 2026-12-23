@@ -1,0 +1,93 @@
+sequential: true
+
+variables:
+  blas_lib: ["openblas", "blis"]
+  block_sizes: ["64,128,256,512"]
+  memory_fraction: [0.7]
+
+  run_case:
+    - "1n_32c_1r"
+    - "1n_32c_2r"
+    - "1n_64c_1r"
+    - "1n_64c_2r"
+    - "2n_128c_2r"
+
+  run_nodes:
+    map:
+      1n_32c_1r: [1]
+      1n_32c_2r: [1]
+      1n_64c_1r: [1]
+      1n_64c_2r: [1]
+      2n_128c_2r: [2]
+
+  run_ranks:
+    map:
+      1n_32c_1r: [1]
+      1n_32c_2r: [2]
+      1n_64c_1r: [1]
+      1n_64c_2r: [2]
+      2n_128c_2r: [2]
+
+  run_cpus_per_rank:
+    map:
+      1n_32c_1r: [32]
+      1n_32c_2r: [16]
+      1n_64c_1r: [64]
+      1n_64c_2r: [32]
+      2n_128c_2r: [64]
+
+  run_memory_gb:
+    map:
+      1n_32c_1r: [64]
+      1n_32c_2r: [64]
+      1n_64c_1r: [128]
+      1n_64c_2r: [128]
+      2n_128c_2r: [256]
+
+  run_tasks_per_node:
+    map:
+      1n_32c_1r: [1]
+      1n_32c_2r: [2]
+      1n_64c_1r: [1]
+      1n_64c_2r: [2]
+      2n_128c_2r: [1]
+
+  blas_prefix:
+    map:
+      openblas:
+        per_cluster:
+          default: ["$HOME/software_env/OpenBLAS/riscv64/RISCV64_ZVL128B/v0.3.34"]
+      blis:
+        per_cluster:
+          default: ["$HOME/software_env/blis/riscv64/rv64iv/2.1"]
+
+  blas_lib_name:
+    map:
+      openblas: ["openblas"]
+      blis: ["blis"]
+
+  compiler: ["clang_epi_rvv1"]
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang"]
+
+preprocess: |
+  set -euo pipefail
+  ompi_info --version | grep -q "5.0.6"
+  RUN_DIR="runs/{run_case}_{blas_lib}"
+  mkdir -p "${RUN_DIR}"
+  export LD_LIBRARY_PATH="{blas_prefix[blas_lib]}/lib:$HOME/software_env/llvm-EPI-rvv1/lib:${LD_LIBRARY_PATH:-}"
+  ../gen_dat_file.sh \
+    -o "${RUN_DIR}/HPL.dat" \
+    -t {run_memory_gb[run_case]} \
+    -f {memory_fraction} \
+    -b "{block_sizes}" \
+    {run_nodes[run_case]} \
+    {run_ranks[run_case]}
+  test -x "xhpl_{blas_lib}"
+
+command: 'cd "runs/{run_case}_{blas_lib}" && srun --overlap --mpi=pmix --cpu-bind=none ../../xhpl_{blas_lib}'
+
+jobs:
+  - config: "{run_case}__{blas_lib}"
+    config_jobs:
+      - tag: "HPL_CPU-only_{run_case}_{blas_lib}"
+        category: "hpl"

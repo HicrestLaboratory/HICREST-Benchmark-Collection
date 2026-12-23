@@ -43,3 +43,6 @@
 [submodule "MLBench/llamacpp"]
 	path = MLBench/llamacpp
 	url = git@github.com:ggml-org/llama.cpp.git
+[submodule "Graph500/graph500-upstream"]
+	path = Graph500/graph500-upstream
+	url = https://github.com/graph500/graph500.git

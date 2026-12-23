@@ -4,6 +4,8 @@ set -euo pipefail
 ARCH=""
 SKIP_OPENBLAS="${SKIP_OPENBLAS:-0}"
 SKIP_BLIS="${SKIP_BLIS:-0}"
+BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
+SOURCE_MODE="${SOURCE_MODE:-reuse}"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -13,6 +15,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-blis)
             SKIP_BLIS=1
+            shift
+            ;;
+        --fresh-sources)
+            SOURCE_MODE="fresh"
             shift
             ;;
         -h|--help)
@@ -32,6 +38,7 @@ while [[ $# -gt 0 ]]; do
             echo "Options:"
             echo "  --skip-openblas    Skip building and installing OpenBLAS"
             echo "  --skip-blis        Skip building and installing BLIS"
+            echo "  --fresh-sources    Remove and reclone existing source directories"
             exit 0
             ;;
         -*)
@@ -116,15 +123,20 @@ case "${ARCH}" in
     OPENBLAS_TARGET="RISCV64_ZVL128B"
     BLIS_TARGET="rv64iv"
 
-    export CC="${HOME}/software_env/llvm-EPI/riscv64/rvv1/bin/clang"
-    export CXX="${HOME}/software_env/llvm-EPI/riscv64/rvv1/bin/clang++"
+    EPI_LLVM_PREFIX="${EPI_LLVM_PREFIX:-${HOME}/software_env/llvm-EPI/riscv64/rvv1}"
+    if [[ ! -x "${EPI_LLVM_PREFIX}/bin/clang" ]]; then
+        EPI_LLVM_PREFIX="${HOME}/software_env/llvm-EPI-rvv1"
+    fi
+
+    export CC="${EPI_LLVM_PREFIX}/bin/clang"
+    export CXX="${EPI_LLVM_PREFIX}/bin/clang++"
     export HOSTCC=gcc
 
     export GCC_TRIPLE="$(gcc -dumpmachine)"
     export GCC_INSTALL_DIR="$(dirname "$(gcc -print-file-name=crtbeginS.o)")"
 
-    export COMPILER_INC="$HOME/software_env/llvm-EPI/riscv64/rvv1/include"
-    export COMPILER_LIB="$HOME/software_env/llvm-EPI/riscv64/rvv1/lib"
+    export COMPILER_INC="${EPI_LLVM_PREFIX}/include"
+    export COMPILER_LIB="${EPI_LLVM_PREFIX}/lib"
 
     export CFLAGS="--target=$GCC_TRIPLE \
     --gcc-install-dir=$GCC_INSTALL_DIR \
@@ -136,7 +148,7 @@ case "${ARCH}" in
     -mllvm -disable-loop-idiom-memcpy \
     -mllvm -disable-loop-idiom-memset"
 
-    export LDFLAGS="-L$GCC_INSTALL_DIR -L$COMPILER_LIB"
+    export LDFLAGS="-B$GCC_INSTALL_DIR --gcc-install-dir=$GCC_INSTALL_DIR -L$GCC_INSTALL_DIR -L$COMPILER_LIB"
     export EXTRA_LIB="${GCC_INSTALL_DIR}:${COMPILER_LIB}"
     ;;
 
@@ -456,19 +468,13 @@ if [[ "${SKIP_OPENBLAS}" -ne 1 ]]; then
 
     FRESH_DOWNLOAD=0
 
-    if [ -d "${OPENBLAS_SRC}" ]; then
-        read -rp "Directory '${OPENBLAS_SRC}' already exists. [R]esume or [F]resh copy? (r/f) [default: r]: " CHOICE
-        case "${CHOICE}" in
-            [Ff]*)
-                echo "Removing existing directory and cloning fresh repository..."
-                rm -rf "${OPENBLAS_SRC}"
-                FRESH_DOWNLOAD=1
-                ;;
-            *)
-                echo "Resuming using existing directory..."
-                cd "${OPENBLAS_SRC}"
-                ;;
-        esac
+    if [ -d "${OPENBLAS_SRC}" ] && [[ "${SOURCE_MODE}" == "fresh" ]]; then
+        echo "Removing existing directory and cloning fresh repository..."
+        rm -rf "${OPENBLAS_SRC}"
+        FRESH_DOWNLOAD=1
+    elif [ -d "${OPENBLAS_SRC}" ]; then
+        echo "Resuming using existing directory..."
+        cd "${OPENBLAS_SRC}"
     else
         FRESH_DOWNLOAD=1
     fi
@@ -493,7 +499,7 @@ if [[ "${SKIP_OPENBLAS}" -ne 1 ]]; then
 
     echo "${OPENBLAS_MAKE_OPTS[@]}"
 
-    make "${OPENBLAS_MAKE_OPTS[@]}" -j"$(nproc)"
+    make "${OPENBLAS_MAKE_OPTS[@]}" -j"${BUILD_JOBS}"
 
     make install \
         PREFIX="${OPENBLAS_PREFIX}" \
@@ -520,19 +526,13 @@ if [[ "${SKIP_BLIS}" -ne 1 ]]; then
 
     FRESH_DOWNLOAD=0
 
-    if [ -d "${BLIS_SRC}" ]; then
-        read -rp "Directory '${BLIS_SRC}' already exists. [R]esume or [F]resh copy? (r/f) [default: r]: " CHOICE
-        case "${CHOICE}" in
-            [Ff]*)
-                echo "Removing existing directory and cloning fresh repository..."
-                rm -rf "${BLIS_SRC}"
-                FRESH_DOWNLOAD=1
-                ;;
-            *)
-                echo "Resuming using existing directory..."
-                cd "${BLIS_SRC}"
-                ;;
-        esac
+    if [ -d "${BLIS_SRC}" ] && [[ "${SOURCE_MODE}" == "fresh" ]]; then
+        echo "Removing existing directory and cloning fresh repository..."
+        rm -rf "${BLIS_SRC}"
+        FRESH_DOWNLOAD=1
+    elif [ -d "${BLIS_SRC}" ]; then
+        echo "Resuming using existing directory..."
+        cd "${BLIS_SRC}"
     else
         FRESH_DOWNLOAD=1
     fi
@@ -547,21 +547,19 @@ if [[ "${SKIP_BLIS}" -ne 1 ]]; then
         "--prefix=${BLIS_PREFIX}"
         "--enable-threading=openmp"
         "--enable-cblas"
-        "CXX=${CXX}"
-        "CC=${CC}"
-        "CFLAGS=\"${CFLAGS}\""
-        "LDFLAGS=\"${LDFLAGS}\""
     )
 
     echo "${BLIS_CONFIG_OPTS[@]} ${BLIS_TARGET}"
 
     if [[ "${BLIS_TARGET}" == "auto" ]]; then
-        ./configure "${BLIS_CONFIG_OPTS[@]}" auto
+        CC="${CC}" CXX="${CXX}" CFLAGS="${CFLAGS}" LDFLAGS="${LDFLAGS}" \
+            ./configure "${BLIS_CONFIG_OPTS[@]}" auto
     else
-        ./configure "${BLIS_CONFIG_OPTS[@]}" "${BLIS_TARGET}"
+        CC="${CC}" CXX="${CXX}" CFLAGS="${CFLAGS}" LDFLAGS="${LDFLAGS}" \
+            ./configure "${BLIS_CONFIG_OPTS[@]}" "${BLIS_TARGET}"
     fi
 
-    make -j"$(nproc)"
+    make -j"${BUILD_JOBS}"
     make install
 
     cd - >/dev/null

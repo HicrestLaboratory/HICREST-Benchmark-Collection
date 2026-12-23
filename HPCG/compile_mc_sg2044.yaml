@@ -1,0 +1,46 @@
+sequential: true
+
+variables:
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang++"]
+
+preprocess: |
+  set -euo pipefail
+  COMPILER="{compiler_path}"
+  HPCG_SRC="$(pwd)/hpcg-cpu"
+  REPO_ROOT="$(pwd)/.."
+  CCUTILS_INCLUDE="${REPO_ROOT}/common/ccutils/include"
+  OMP_INCLUDE="$HOME/software_env/llvm-EPI-rvv1/include"
+  BUILD_DIR="build_mc_sg2044"
+  GCC_INSTALL_DIR="$(dirname "$(gcc -print-file-name=crtbeginS.o)")"
+
+  command -v mpicxx
+  test -x "${COMPILER}"
+  test -f "${HPCG_SRC}/configure"
+  if [[ ! -f "${CCUTILS_INCLUDE}/ccutils/timers.hpp" ]]; then
+    git -C "${REPO_ROOT}" submodule update --init common/ccutils
+  fi
+  test -f "${CCUTILS_INCLUDE}/ccutils/timers.hpp"
+  test -f "${OMP_INCLUDE}/omp.h"
+
+  rm -rf "${BUILD_DIR}"
+  mkdir -p "${BUILD_DIR}"
+  cd "${BUILD_DIR}"
+  "${HPCG_SRC}/configure" MPI_GCC_OMP
+
+  export OMPI_CXX="${COMPILER}"
+  export CXXFLAGS="-I${HPCG_SRC}/src -I${CCUTILS_INCLUDE} -I${OMP_INCLUDE} -DHPCG_METRICS -DCCUTILS_ENABLE_MPI -DUSE_CCUTILS_TIMERS -O3 -ffast-math -fopenmp -march=rv64gc --gcc-install-dir=${GCC_INSTALL_DIR} -B${GCC_INSTALL_DIR} -L${GCC_INSTALL_DIR}"
+  export LINKFLAGS="${CXXFLAGS} -fopenmp -lpthread -lm"
+
+command: 'make -j16 CXX="mpicxx" CXXFLAGS="$CXXFLAGS" LINKER="mpicxx" LINKFLAGS="$LINKFLAGS"'
+
+postprocess: |
+  test -x "bin/xhpcg"
+  cp "bin/xhpcg" ../xhpcg_mc_sg2044
+
+check: '[[ -x "../xhpcg_mc_sg2044" ]]'
+
+jobs:
+  - config: "compile"
+    config_jobs:
+      - tag: "compile_hpcg_clang_epi_rvv1"
+        category: "compile"

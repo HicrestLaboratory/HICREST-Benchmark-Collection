@@ -1,0 +1,47 @@
+variables:
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang++"]
+
+mc-SG2044:
+  scheduler: slurm
+
+  default_conf:
+    partition: "peak"
+    exclusive: true
+    time: "04:00:00"
+    custom_headers:
+      - "source /etc/profile.d/modules.sh"
+      - "module load openmpi-5.0.6"
+    env:
+      - "OMP_PROC_BIND=spread"
+      - "OMP_PLACES=cores"
+
+  configs:
+    - name: "compile"
+      nodes: 1
+      ntasks: 1
+      cpus_per_task: 16
+      time: "01:00:00"
+
+    - name: "1n_32c_32r"
+      nodes: 1
+      ntasks: 32
+      tasks_per_node: 32
+      cpus_per_task: 1
+      env:
+        - "OMP_NUM_THREADS=1"
+
+    - name: "1n_64c_64r"
+      nodes: 1
+      ntasks: 64
+      tasks_per_node: 64
+      cpus_per_task: 1
+      env:
+        - "OMP_NUM_THREADS=1"
+
+    - name: "2n_128c_128r"
+      nodes: 2
+      ntasks: 128
+      tasks_per_node: 64
+      cpus_per_task: 1
+      env:
+        - "OMP_NUM_THREADS=1"

@@ -1,0 +1,19 @@
+# Run from the repository root:
+# sbatchman campaign HPL/campaign.yaml
+
+apps:
+  - name: HPL-CPU
+    dir: ./HPL/cpu-only
+    blocking: true
+    configs:
+      - configs.yaml
+    steps:
+      - name: install-blas
+        jobs: install_blas.yaml
+        on_fails: terminate
+      - name: compile
+        jobs: compile.yaml
+        on_fails: terminate
+      - name: experiments
+        jobs: jobs_mc_sg2044.yaml
+        on_fails: continue

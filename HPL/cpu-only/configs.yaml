@@ -24,3 +24,110 @@ leonardo:
     - name: "{nodes}_nodes"
       nodes: "{nodes}"
       ntasks: "{nodes}"
+
+mc-SG2044:
+  scheduler: slurm
+
+  default_conf:
+    partition: "peak"
+    exclusive: true
+    time: "12:00:00"
+    custom_headers:
+      - "source /etc/profile.d/modules.sh"
+      - "module load openmpi-5.0.6"
+    env:
+      - "OMP_PROC_BIND=spread"
+      - "OMP_PLACES=cores"
+
+  configs:
+    - name: "compile__openblas"
+      nodes: 1
+      ntasks: 1
+      cpus_per_task: 16
+      time: "02:00:00"
+
+    - name: "compile__blis"
+      nodes: 1
+      ntasks: 1
+      cpus_per_task: 16
+      time: "02:00:00"
+
+    - name: "1n_32c_1r__openblas"
+      nodes: 1
+      ntasks: 1
+      tasks_per_node: 1
+      cpus_per_task: 32
+      env:
+        - "OMP_NUM_THREADS=32"
+
+    - name: "1n_32c_2r__openblas"
+      nodes: 1
+      ntasks: 2
+      tasks_per_node: 2
+      cpus_per_task: 16
+      env:
+        - "OMP_NUM_THREADS=16"
+
+    - name: "1n_64c_1r__openblas"
+      nodes: 1
+      ntasks: 1
+      tasks_per_node: 1
+      cpus_per_task: 64
+      env:
+        - "OMP_NUM_THREADS=64"
+
+    - name: "1n_64c_2r__openblas"
+      nodes: 1
+      ntasks: 2
+      tasks_per_node: 2
+      cpus_per_task: 32
+      env:
+        - "OMP_NUM_THREADS=32"
+
+    - name: "2n_128c_2r__openblas"
+      nodes: 2
+      ntasks: 2
+      tasks_per_node: 1
+      cpus_per_task: 64
+      env:
+        - "OMP_NUM_THREADS=64"
+
+    - name: "1n_32c_1r__blis"
+      nodes: 1
+      ntasks: 1
+      tasks_per_node: 1
+      cpus_per_task: 32
+      env:
+        - "OMP_NUM_THREADS=32"
+
+    - name: "1n_32c_2r__blis"
+      nodes: 1
+      ntasks: 2
+      tasks_per_node: 2
+      cpus_per_task: 16
+      env:
+        - "OMP_NUM_THREADS=16"
+
+    - name: "1n_64c_1r__blis"
+      nodes: 1
+      ntasks: 1
+      tasks_per_node: 1
+      cpus_per_task: 64
+      env:
+        - "OMP_NUM_THREADS=64"
+
+    - name: "1n_64c_2r__blis"
+      nodes: 1
+      ntasks: 2
+      tasks_per_node: 2
+      cpus_per_task: 32
+      env:
+        - "OMP_NUM_THREADS=32"
+
+    - name: "2n_128c_2r__blis"
+      nodes: 2
+      ntasks: 2
+      tasks_per_node: 1
+      cpus_per_task: 64
+      env:
+        - "OMP_NUM_THREADS=64"

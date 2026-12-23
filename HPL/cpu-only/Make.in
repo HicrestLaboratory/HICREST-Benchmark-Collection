@@ -81,9 +81,9 @@ HPLlib       = $(LIBdir)/libhpl.a
 # header files,  MPlib  is defined  to be the name of  the library to be
 # used.
 #
-MPinc        = -I#MPinc#
-MPlib        = -L#MPlib#
-MPname       = -l#MPname#
+MPinc        = #MPinc#
+MPlib        = #MPlib#
+MPname       = #MPname#
 #
 # ----------------------------------------------------------------------
 # - Linear Algebra library (BLAS or VSIPL) -----------------------------
@@ -92,9 +92,9 @@ MPname       = -l#MPname#
 # header files,  LAlib  is defined  to be the name of  the library to be
 # used. 
 #
-LAinc        = -I#LAinc#
-LAlib        = -L#LAlib#
-LAname        = -l#LAname#
+LAinc        = #LAinc#
+LAlib        = #LAlib#
+LAname       = #LAname#
 #
 # ----------------------------------------------------------------------
 # - F77 / C interface --------------------------------------------------
@@ -135,7 +135,7 @@ LAname        = -l#LAname#
 #                       Cray  fcd  (fortran  character  descriptor)  for
 #                       interoperation.
 #
-F2CDEFS      = -DAdd__ -DF77_INTEGER=int -DStringSunStyle
+F2CDEFS      = #F2CDEFS#
 #
 # ----------------------------------------------------------------------
 # - HPL includes / libraries / specifics -------------------------------
@@ -166,11 +166,11 @@ HPL_DEFS     = $(F2CDEFS) $(HPL_OPTS) $(HPL_INCLUDES)
 # - Compilers / linkers - Optimization flags ---------------------------
 # ----------------------------------------------------------------------
 #
-CC       = mpicc
+CC       = #MPICC#
 CCNOOPT  = $(HPL_DEFS)
 # -m64
 OMP_DEFS = -fopenmp -lpthread -lm
-CCFLAGS  = $(HPL_DEFS) -std=c99 -march=native -fomit-frame-pointer -O3 -W -Wall -fopenmp -lm
+CCFLAGS  = $(HPL_DEFS) -std=c99 #MARCH_FLAGS# -fomit-frame-pointer -O3 -W -Wall -fopenmp -lm #EXTRA_CFLAGS#
 # These do not work with nvc compiler: -funroll-loops
 #
 # On some platforms,  it is necessary  to use the Fortran linker to find

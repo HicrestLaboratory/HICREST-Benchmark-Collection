@@ -1,0 +1,47 @@
+sequential: true
+
+variables:
+  blas_lib: ["openblas", "blis"]
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang"]
+  blas_prefix:
+    map:
+      openblas: ["$HOME/software_env/OpenBLAS/riscv64/RISCV64_ZVL128B/v0.3.34"]
+      blis: ["$HOME/software_env/blis/riscv64/rv64iv/2.1"]
+  blas_lib_name:
+    map:
+      openblas: ["openblas"]
+      blis: ["blis"]
+
+preprocess: |
+  set -euo pipefail
+  test -x "{compiler_path}"
+  test -f "../../common/compile/install_blas.sh"
+  export BUILD_JOBS=16
+
+  case "{blas_lib}" in
+    openblas)
+      INSTALL_SKIP_ARGS="--skip-blis"
+      ;;
+    blis)
+      INSTALL_SKIP_ARGS="--skip-openblas"
+      ;;
+    *)
+      echo "Unsupported BLAS library: {blas_lib}" >&2
+      exit 1
+      ;;
+  esac
+
+command: 'bash ../../common/compile/install_blas.sh sg2044 ${INSTALL_SKIP_ARGS}'
+
+check: >-
+  (test -f "{blas_prefix[blas_lib]}/lib/lib{blas_lib_name[blas_lib]}.so" ||
+  test -f "{blas_prefix[blas_lib]}/lib/lib{blas_lib_name[blas_lib]}.a") &&
+  test -d "{blas_prefix[blas_lib]}/include" &&
+  readelf -d "{blas_prefix[blas_lib]}/lib/lib{blas_lib_name[blas_lib]}.so" |
+  grep -Eq 'libgomp\.so|libomp\.so'
+
+jobs:
+  - config: "compile__{blas_lib}"
+    config_jobs:
+      - tag: "install_hpl_{blas_lib}"
+        category: "compile"

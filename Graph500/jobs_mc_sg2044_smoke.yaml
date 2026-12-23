@@ -1,0 +1,19 @@
+sequential: true
+
+variables:
+  compiler: ["clang_epi_rvv1"]
+  scale: [12]
+  edgefactor: [16]
+
+preprocess: |
+  set -euo pipefail
+  ompi_info --version | grep -q "5.0.6"
+  test -x "bin/upstream/graph500_reference_bfs_{compiler}"
+
+command: 'srun --overlap --mpi=pmix --cpu-bind=cores ./bin/upstream/graph500_reference_bfs_{compiler} {scale} {edgefactor}'
+
+jobs:
+  - config: "smoke_2n_4r"
+    config_jobs:
+      - tag: "Graph500_upstream_smoke_2n_4r_{compiler}_s{scale}"
+        category: "smoke"

@@ -1,0 +1,16 @@
+# Run from the repository root:
+# sbatchman campaign HPCG/campaign_mc_sg2044.yaml
+
+apps:
+  - name: HPCG-CPU-SG2044
+    dir: ./HPCG
+    blocking: true
+    configs:
+      - configs_mc_sg2044.yaml
+    steps:
+      - name: compile
+        jobs: compile_mc_sg2044.yaml
+        on_fails: terminate
+      - name: experiments
+        jobs: jobs_mc_sg2044.yaml
+        on_fails: continue

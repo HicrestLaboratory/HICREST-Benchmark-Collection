@@ -1,0 +1,42 @@
+sequential: true
+
+variables:
+  blas_lib: ["openblas", "blis"]
+  compiler: ["clang_epi_rvv1"]
+  compiler_path: ["$HOME/software_env/llvm-EPI-rvv1/bin/clang"]
+  blas_prefix:
+    map:
+      openblas: ["$HOME/software_env/OpenBLAS/riscv64/RISCV64_ZVL128B/v0.3.34"]
+      blis: ["$HOME/software_env/blis/riscv64/rv64iv/2.1"]
+  blas_lib_name:
+    map:
+      openblas: ["openblas"]
+      blis: ["blis"]
+
+preprocess: |
+  set -euo pipefail
+  BLAS_PREFIX="{blas_prefix[blas_lib]}"
+  COMPILER="{compiler_path}"
+
+  command -v mpicc
+  ompi_info --version | grep -q "5.0.6"
+  test -x "${COMPILER}"
+  test -f "${BLAS_PREFIX}/lib/lib{blas_lib_name[blas_lib]}.so" || \
+    test -f "${BLAS_PREFIX}/lib/lib{blas_lib_name[blas_lib]}.a"
+  test -d "${BLAS_PREFIX}/include"
+
+  export OMPI_CC="${COMPILER}"
+  export MPICC="mpicc"
+  export MARCH_FLAGS="-march=rv64gc"
+  GCC_INSTALL_DIR="$(dirname "$(gcc -print-file-name=crtbeginS.o)")"
+  export EXTRA_CFLAGS="-fopenmp --gcc-install-dir=${GCC_INSTALL_DIR} -B${GCC_INSTALL_DIR} -L${GCC_INSTALL_DIR} -L${BLAS_PREFIX}/lib"
+
+command: './compile.sh riscv64 "{blas_prefix[blas_lib]}/lib" "{blas_lib_name[blas_lib]}" "{blas_prefix[blas_lib]}/include" "" "" "" "hpl-{blas_lib}" "xhpl_{blas_lib}"'
+
+check: '[[ -x "xhpl_{blas_lib}" ]]'
+
+jobs:
+  - config: "compile__{blas_lib}"
+    config_jobs:
+      - tag: "compile_hpl_{compiler}_{blas_lib}"
+        category: "compile"

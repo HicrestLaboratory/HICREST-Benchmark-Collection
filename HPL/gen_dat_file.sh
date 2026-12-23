@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
-while getopts "o:m:" opt; do
+while getopts "o:m:t:b:f:" opt; do
   case $opt in
     o) output_file="$OPTARG" ;;
     m) mem="$OPTARG" ;;
-    *) echo "Usage: $0 [-o output_file] [-m mem_per_node] <nodes> <tasks>" && exit 1 ;;
+    t) total_mem="$OPTARG" ;;
+    b) hpl_NBs="$OPTARG" ;;
+    f) memory_fraction="$OPTARG" ;;
+    *) echo "Usage: $0 [-o output_file] [-m mem_per_node | -t total_memory_gb] [-b NBs] [-f memory_fraction] <nodes> <tasks>" && exit 1 ;;
   esac
 done
 shift $((OPTIND - 1))
 
 if [ $# -lt 2 ]; then
-  echo "Usage: $0 [-o output_file] [-m mem_per_node] <nodes> <tasks>"
+  echo "Usage: $0 [-o output_file] [-m mem_per_node | -t total_memory_gb] [-b NBs] [-f memory_fraction] <nodes> <tasks>"
   echo "  nodes = number of nodes"
   echo "  tasks = total MPI tasks (P * Q grid)"
   echo "  -o output_file = path to the output file (default: ./HPL.dat)"
   echo "  -m mem_per_node = memory per node in GB (default: 0.5)"
+  echo "  -t total_memory_gb = total memory represented by all cores"
+  echo "  -b NBs = comma-separated block sizes (default: 64)"
+  echo "  -f memory_fraction = fraction of memory used by the matrix (default: 1.0)"
   exit 1
 fi
 
@@ -23,16 +29,18 @@ tasks=$2
 
 output_file=${output_file:-"./HPL.dat"}
 mem=${mem:-"0.5"} # GB per node
+total_mem=${total_mem:-}
+hpl_NBs=${hpl_NBs:-"64"}
+memory_fraction=${memory_fraction:-"1.0"}
 
 # -------------------------
 # Fixed parameters
 # -------------------------
-hpl_NB=232                  # block size
 hpl_threshold=16.0
 hpl_PFACT=2
 hpl_NBMIN=4
 hpl_NDIV=2
-hpl_RFACT=0
+hpl_RFACT=2
 hpl_BCAST=1
 hpl_DEPTH=0
 hpl_SWAP=2
@@ -46,25 +54,29 @@ hpl_PMAP=0
 # -------------------------
 # Derived parameters
 # -------------------------
-N_factor="0.6"
-totalmem=$(awk "BEGIN {print $mem * $nodes}")   # GB
+if [[ -z "$total_mem" ]]; then
+  total_mem=$(awk "BEGIN {print $mem * $nodes}")
+fi
+
+IFS=, read -ra NB_VALUES <<< "$hpl_NBs"
+for NB in "${NB_VALUES[@]}"; do
+  if ! [[ "$NB" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: invalid block size '$NB' in '$hpl_NBs'." >&2
+    exit 1
+  fi
+done
+
 # Compute N (rounded to multiple of NB)
 N=$(python3 - <<EOF
 import math
-totalmem = $totalmem
-nodes = $nodes
-NB = $hpl_NB
-# totalmem in GB, convert to bytes
-val = (totalmem * (1024**3) * nodes / 8.0)**0.5
-N = int(round(val / NB) * NB)
-if nodes >= 16:
-  N = int(0.1*N)
-elif nodes >= 8:
-  N = int(0.25*N)
-elif nodes >= 4:
-  N = int(0.5*N)
-N = int(N * ${N_factor})
-N = int(round(N / NB) * NB)
+totalmem = $total_mem
+fraction = $memory_fraction
+NBs = [int(value) for value in "$hpl_NBs".split(",")]
+max_N = int(math.sqrt(totalmem * (1024**3) * fraction / 8.0))
+alignment = math.lcm(*NBs)
+N = max_N // alignment * alignment
+if N <= 0:
+    raise SystemExit("memory target is too small for the requested block sizes")
 print(N)
 EOF
 )
@@ -91,8 +103,8 @@ HPL.out      output file name (if any)
 6            device out (6=stdout,7=stderr,file)
 1            # of problems sizes (N)
 $N
-1            # of NBs
-$hpl_NB
+${#NB_VALUES[@]}            # of NBs
+${NB_VALUES[*]}
 $hpl_PMAP       PMAP process mapping (0=Row-,1=Column-major)
 1            # of process grids (P x Q)
 $P          Ps
@@ -118,4 +130,4 @@ $hpl_equilibration    Equilibration (0=no,1=yes)
 $hpl_memory_alignment  memory alignment in double (> 0)
 EOF
 
-echo "Generated DAT file ($output_file) with N=$N, NB=$hpl_NB, P=$P, Q=$Q"
+echo "Generated DAT file ($output_file) with N=$N, NBs=${hpl_NBs}, P=$P, Q=$Q"

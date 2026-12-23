@@ -34,9 +34,9 @@ TARGET_GLIBC_RISCV64=2.39 ./install_compilers.sh --all --isa riscv64 --gcc 16.1.
 
 ```bash
 # From a compute node (or same-ISA login node)
-./install_blas.sh sg2044 # RVV1.0
-./install_blas.sh sg2042 # RVV0.7.1
-./install_blas.sh grace  # ARM - Grace
-./install_blas.sh sapphirerapids # x86 - Intel
+bash install_blas.sh sg2044 # RVV1.0
+bash install_blas.sh sg2042 # RVV0.7.1
+bash install_blas.sh grace  # ARM - Grace
+bash install_blas.sh sapphirerapids # x86 - Intel
 # see the script for the full list of targets
 ```

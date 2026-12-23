@@ -41,3 +41,12 @@ MLOps/results/*
 MLInference/results/*
 
 sdv-cab/
+
+HPL/cpu-only/hpl/
+HPL/cpu-only/hpl-*/
+HPL/cpu-only/Make.out
+HPL/cpu-only/runs/
+HPL/cpu-only/xhpl_*
+HPCG/build_mc_sg2044/
+HPCG/runs_mc_sg2044/
+HPCG/xhpcg_mc_sg2044

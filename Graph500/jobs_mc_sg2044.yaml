@@ -1,0 +1,47 @@
+sequential: true
+
+variables:
+  edgefactor: [16]
+  memory_fraction: [0.7]
+  compiler: ["clang_epi_rvv1"]
+  run_case:
+    - "1n_32c_32r"
+    - "1n_64c_64r"
+    - "2n_128c_128r"
+
+  run_ranks:
+    map:
+      1n_32c_32r: [32]
+      1n_64c_64r: [64]
+      2n_128c_128r: [128]
+
+  run_memory_gb:
+    map:
+      1n_32c_32r: [64]
+      1n_64c_64r: [128]
+      2n_128c_128r: [256]
+
+  scale:
+    map:
+      1n_32c_32r: [27]
+      1n_64c_64r: [28]
+      2n_128c_128r: [29]
+
+preprocess: |
+  set -euo pipefail
+  ompi_info --version | grep -q "5.0.6"
+  BINARY="bin/upstream/graph500_reference_bfs_{compiler}"
+  test -x "${BINARY}"
+
+  EXPECTED_SCALE="$(python3 compute_scale.py \
+    --memory-gb {run_memory_gb[run_case]} \
+    --fraction {memory_fraction})"
+  test "${EXPECTED_SCALE}" -eq "{scale[run_case]}"
+
+command: 'srun --overlap --mpi=pmix --cpu-bind=cores ./bin/upstream/graph500_reference_bfs_{compiler} {scale[run_case]} {edgefactor}'
+
+jobs:
+  - config: "upstream_{run_case}"
+    config_jobs:
+      - tag: "Graph500_upstream_{run_case}_{compiler}_s{scale[run_case]}_ef{edgefactor}"
+        category: "graph500"

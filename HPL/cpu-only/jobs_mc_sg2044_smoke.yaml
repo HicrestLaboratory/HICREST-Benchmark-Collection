@@ -1,0 +1,41 @@
+sequential: true
+
+variables:
+  blas_lib: ["openblas", "blis"]
+  smoke_case: ["1n_64c_2r", "2n_128c_2r"]
+  smoke_nodes:
+    map:
+      1n_64c_2r: [1]
+      2n_128c_2r: [2]
+  smoke_ranks:
+    map:
+      1n_64c_2r: [2]
+      2n_128c_2r: [2]
+  blas_prefix:
+    map:
+      openblas: ["$HOME/software_env/OpenBLAS/riscv64/RISCV64_ZVL128B/v0.3.34"]
+      blis: ["$HOME/software_env/blis/riscv64/rv64iv/2.1"]
+
+preprocess: |
+  set -euo pipefail
+  RUN_DIR="runs/smoke_{smoke_case}_{blas_lib}"
+  mkdir -p "${RUN_DIR}"
+  export LD_LIBRARY_PATH="{blas_prefix[blas_lib]}/lib:$HOME/software_env/llvm-EPI-rvv1/lib:${LD_LIBRARY_PATH:-}"
+  ../gen_dat_file.sh \
+    -o "${RUN_DIR}/HPL.dat" \
+    -t 0.08 \
+    -f 1 \
+    -b 64 \
+    {smoke_nodes[smoke_case]} \
+    {smoke_ranks[smoke_case]}
+  test -x "xhpl_{blas_lib}"
+
+command: 'cd "runs/smoke_{smoke_case}_{blas_lib}" && srun --overlap --mpi=pmix --cpu-bind=none ../../xhpl_{blas_lib}'
+
+check: 'grep -q PASSED "$SBATCHMAN_JOB_DIR/stdout.log"'
+
+jobs:
+  - config: "{smoke_case}__{blas_lib}"
+    config_jobs:
+      - tag: "HPL_CPU-only_smoke_{smoke_case}_{blas_lib}"
+        category: "hpl-smoke"

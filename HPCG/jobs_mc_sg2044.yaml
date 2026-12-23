@@ -1,0 +1,37 @@
+sequential: true
+
+variables:
+  local_grid_size: [128]
+  min_runtime: [900]
+  run_case:
+    - "1n_32c_32r"
+    - "1n_64c_64r"
+    - "2n_128c_128r"
+  run_ranks:
+    map:
+      1n_32c_32r: [32]
+      1n_64c_64r: [64]
+      2n_128c_128r: [128]
+
+preprocess: |
+  set -euo pipefail
+  test -x "xhpcg_mc_sg2044"
+  RUN_DIR="runs_mc_sg2044/{run_case}"
+  mkdir -p "${RUN_DIR}"
+  cat > "${RUN_DIR}/hpcg.dat" <<'EOF'
+  HPCG benchmark input file
+  HICREST Benchmark Collection; Monte Cimone SG2044 full-MPI
+  {local_grid_size} {local_grid_size} {local_grid_size}
+  {min_runtime}
+  EOF
+  cd "${RUN_DIR}"
+
+command: 'srun --overlap --mpi=pmix --cpu-bind=cores ../../xhpcg_mc_sg2044'
+
+check: 'grep -q "HPCG result is VALID" "$SBATCHMAN_JOB_DIR/stdout.log"'
+
+jobs:
+  - config: "{run_case}"
+    config_jobs:
+      - tag: "HPCG_CPU-only_{run_case}_localgrid{local_grid_size}"
+        category: "hpcg"
